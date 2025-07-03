@@ -1,0 +1,44 @@
+# Go build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+dev-assistant
+/dist/
+/build/
+
+# Go test files
+*.test
+*.out
+/coverage.txt
+
+# Go modules
+go.work
+go.work.sum
+
+# Environment and secrets
+.env
+.env.*
+
+# IDE and OS files
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+/logs/
+
+# Dependencies (when testing with TypeScript servers)
+node_modules/
+npm-debug.log*
+
+# Temporary files
+/tmp/
+*.tmp
+*.temp

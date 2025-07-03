@@ -1,0 +1,44 @@
+{
+  "name": "Go MCP CLI Development",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspaces/mcp-client-cli",
+  
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.Go",
+        "ms-vscode.vscode-json",
+        "esbenp.prettier-vscode"
+      ],
+      "settings": {
+        "go.toolsManagement.checkForUpdates": "local",
+        "go.useLanguageServer": true,
+        "editor.formatOnSave": true,
+        "go.formatTool": "goimports"
+      }
+    }
+  },
+
+  "forwardPorts": [3000, 8080],
+  
+  "runArgs": ["--env-file", ".env"],
+
+  "postCreateCommand": "go mod download && go version && node --version",
+  
+  "remoteUser": "node",
+  
+  "containerEnv": {
+    "CGO_ENABLED": "0"
+  }
+}

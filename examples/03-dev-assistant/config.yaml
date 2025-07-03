@@ -1,0 +1,18 @@
+defaults:
+  timeout: "10s"
+  log_level: "info"
+
+projects:
+  - name: "weather-server"
+    path: "/users/viet/mcp-server-tutorial"
+    type: "mcp-server"
+    command: "npm start"
+    mode: "stdio"
+    description: "Weather MCP server"
+
+  - name: "github-server"
+    path: "/users/viet/github-mcp-server"
+    type: "mcp-server"
+    command: "npm start"
+    mode: "stdio"
+    description: "GitHub MCP server"
