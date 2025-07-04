@@ -7,7 +7,7 @@ import (
 	"github.com/viet/mcp-client-cli/internal/manager"
 )
 
-func HandleStartProject(manager *manager.Manager, args []string) error {
+func HandleStartProject(m *manager.Manager, args []string) error {
 	startFlag := flag.NewFlagSet("start", flag.ContinueOnError)
 
 	name := startFlag.String("name", "", "Name of project to start")
@@ -21,11 +21,11 @@ func HandleStartProject(manager *manager.Manager, args []string) error {
 		return fmt.Errorf("name of the project flag is missing")
 	}
 
-	startProjectError := manager.StartProject(*name)
+	startProjectError := m.StartProject(*name)
 	if startProjectError != nil {
 		return startProjectError
 	}
 
-	fmt.Printf("Project %s started", *name)
+	fmt.Printf("Project %s started\n", *name)
 	return nil
 }

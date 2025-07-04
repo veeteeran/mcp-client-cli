@@ -7,7 +7,7 @@ import (
 	"github.com/viet/mcp-client-cli/internal/manager"
 )
 
-func HandleAddProject(manager *manager.Manager, args []string) error {
+func HandleAddProject(m *manager.Manager, args []string) error {
 	addProjectFlag := flag.NewFlagSet("add", flag.ContinueOnError)
 
 	name := addProjectFlag.String("name", "", "Name of the project")
@@ -31,7 +31,7 @@ func HandleAddProject(manager *manager.Manager, args []string) error {
 		return fmt.Errorf("project type is is missing")
 	}
 
-	addProjectError := manager.AddProject(*name, *path, *projectType)
+	addProjectError := m.AddProject(*name, *path, *projectType)
 
 	if addProjectError != nil {
 		return addProjectError

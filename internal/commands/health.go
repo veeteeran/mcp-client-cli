@@ -9,7 +9,7 @@ import (
 	"github.com/viet/mcp-client-cli/internal/manager"
 )
 
-func HandleCheckHealth(manager *manager.Manager, args []string) error {
+func HandleCheckHealth(m *manager.Manager, args []string) error {
 	checkHealthFlag := flag.NewFlagSet("health", flag.ContinueOnError)
 
 	timeout := checkHealthFlag.Duration("timeout", 20*time.Second, "Optional timeout for server health check")
@@ -19,7 +19,7 @@ func HandleCheckHealth(manager *manager.Manager, args []string) error {
 		return parseFlagError
 	}
 
-	healthResults := manager.CheckHealth(*timeout)
+	healthResults := m.CheckHealth(*timeout)
 	healthyCount := 0
 
 	for _, result := range healthResults {
