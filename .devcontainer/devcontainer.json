@@ -5,6 +5,11 @@
     "context": ".."
   },
   "workspaceFolder": "/workspaces/mcp-client-cli",
+
+  "mounts": [
+    "source=/Users/viet/mcp-server-tutorial,target=/workspaces/mcp-server-tutorial,type=bind",
+    "source=/Users/viet/github-mcp-server,target=/workspaces/github-mcp-server,type=bind"
+  ],
   
   "features": {
     "ghcr.io/devcontainers/features/node:1": {

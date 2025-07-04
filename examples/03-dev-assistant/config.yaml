@@ -4,15 +4,15 @@ defaults:
 
 projects:
   - name: "weather-server"
-    path: "/users/viet/mcp-server-tutorial"
+    path: "/workspaces/mcp-server-tutorial"
     type: "mcp-server"
-    command: "npm start"
+    command: "node build/index.js"
     mode: "stdio"
     description: "Weather MCP server"
 
   - name: "github-server"
-    path: "/users/viet/github-mcp-server"
+    path: "/workspaces/github-mcp-server"
     type: "mcp-server"
-    command: "npm start"
+    command: "node build/index.js"
     mode: "stdio"
     description: "GitHub MCP server"
