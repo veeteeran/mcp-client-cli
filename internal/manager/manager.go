@@ -74,7 +74,7 @@ func (m *Manager) AddProject(name string, path string, projectType string) error
 }
 
 func (m *Manager) CheckHealth(timeout time.Duration) []HealthResult {
-	heathResults := CheckMCPServerHealth(m.config.Projects, timeout)
+	heathResults := CheckMCPServerHealth(m.config.Projects, timeout, m.logger)
 
 	return heathResults
 }
