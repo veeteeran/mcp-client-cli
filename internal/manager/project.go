@@ -1,10 +1,10 @@
 package manager
 
 import (
+	"errors"
 	"fmt"
-	"os/exec"
-	"strings"
 	"syscall"
+	"time"
 
 	"github.com/viet/mcp-client-cli/internal/config"
 )
@@ -46,29 +46,83 @@ func (m *Manager) StartProject(name string) error {
 		return findProjectError
 	}
 
-	parts := strings.Split(project.Command, " ")
-	cmd := exec.Command(parts[0], parts[1:]...)
-	// Run the command from the given path
-	cmd.Dir = project.Path
-	cmdStartError := cmd.Start()
-	if cmdStartError != nil {
-		return cmdStartError
+	connection, startServerError := StartServer(project, m.logger)
+	if startServerError != nil {
+		return startServerError
 	}
 
-	m.runningProjects[name] = cmd
+	initializeServerError := InitializeServer(connection, m.logger)
+	if initializeServerError != nil {
+		return initializeServerError
+	}
+
+	m.runningProjects[name] = &connection
+	m.logger.Printf("Process alive after storing in map: %v", connection.Cmd.Process.Signal(syscall.Signal(0)) == nil)
+
+	if connection.Cmd.Process.Signal(syscall.Signal(0)) == nil {
+		m.logger.Printf("Process still alive before return")
+	} else {
+		m.logger.Printf("Process DEAD before return")
+	}
 
 	return nil
 }
 
 func (m *Manager) StopProject(name string) error {
-	cmd, exists := m.runningProjects[name]
+	connection, exists := m.runningProjects[name]
 	if !exists {
 		return fmt.Errorf("project with name '%s' is not running", name)
 	}
 
-	processKillError := cmd.Process.Kill()
-	if processKillError != nil {
-		return processKillError
+	var stopProjectErrors []error
+	closeStdinError := connection.Stdin.Close()
+	if closeStdinError != nil {
+		m.logger.Printf("Failed to close server %s Error:%v\n", name, closeStdinError)
+		stopProjectErrors = append(stopProjectErrors, closeStdinError)
+	}
+
+	closeStdoutError := connection.Stdout.Close()
+	if closeStdoutError != nil {
+		m.logger.Printf("Failed to close server %s: Error:%v\n", name, closeStdoutError)
+		stopProjectErrors = append(stopProjectErrors, closeStdoutError)
+	}
+
+	time.Sleep(2 * time.Second)
+
+	status := m.CheckProjectRunning(name)
+	if status.IsRunning {
+		m.logger.Println("Sending SIGTERM")
+
+		sigTermError := connection.Cmd.Process.Signal(syscall.SIGTERM)
+		if sigTermError != nil {
+			m.logger.Printf("Failed to close server %s Error:%v\n", name, sigTermError)
+			stopProjectErrors = append(stopProjectErrors, sigTermError)
+		}
+
+		time.Sleep(2 * time.Second)
+
+		afterSigterm := m.CheckProjectRunning(name)
+
+		if afterSigterm.IsRunning {
+			m.logger.Println("Sending SIGKILL")
+
+			processKillError := connection.Cmd.Process.Kill()
+			if processKillError != nil {
+				m.logger.Printf("Failed to close server %s Error:%v\n", name, processKillError)
+				stopProjectErrors = append(stopProjectErrors, processKillError)
+			}
+
+			time.Sleep(2 * time.Second)
+		}
+	}
+
+	if len(stopProjectErrors) > 0 {
+		return errors.Join(stopProjectErrors...)
+	}
+
+	finalStatus := m.CheckProjectRunning(name)
+	if finalStatus.IsRunning {
+		return fmt.Errorf("project with name '%s' did not stop", name)
 	}
 
 	// The project is no longer running, remove from map
@@ -78,12 +132,12 @@ func (m *Manager) StopProject(name string) error {
 }
 
 func (m *Manager) CheckProjectRunning(name string) ProjectStatus {
-	cmd, exists := m.runningProjects[name]
+	connection, exists := m.runningProjects[name]
 	if !exists {
 		return ProjectStatus{ProjectName: name, IsRunning: false, Status: StatusStopped}
 	}
 
-	signalError := cmd.Process.Signal(syscall.Signal(0))
+	signalError := connection.Cmd.Process.Signal(syscall.Signal(0))
 	if signalError != nil {
 		return ProjectStatus{ProjectName: name, IsRunning: true, Status: StatusUnresponsive, Error: signalError}
 	}

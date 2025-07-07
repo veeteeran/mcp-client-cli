@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/viet/mcp-client-cli/internal/config"
@@ -14,7 +13,7 @@ type Manager struct {
 	config          *config.Config
 	configSaver     func(*config.Config) error
 	logger          *log.Logger
-	runningProjects map[string]*exec.Cmd
+	runningProjects map[string]*MCPConnection
 }
 
 func NewManager(config *config.Config, configSaver func(*config.Config) error, logger *log.Logger) *Manager {
@@ -22,7 +21,7 @@ func NewManager(config *config.Config, configSaver func(*config.Config) error, l
 		config:          config,
 		configSaver:     configSaver,
 		logger:          logger,
-		runningProjects: make(map[string]*exec.Cmd),
+		runningProjects: make(map[string]*MCPConnection),
 	}
 }
 
