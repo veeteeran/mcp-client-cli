@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -50,7 +51,36 @@ func (d *Daemon) handleStart(w http.ResponseWriter, req DaemonRequest) {
 
 	res := response.StartResponse{
 		BaseResponse: response.BaseResponse{Success: true},
-		Message:      "Project started successfully",
+		Message:      fmt.Sprintf("Project %s started successfully", req.Name),
+	}
+	response.SendJSONResponse(w, res, http.StatusOK)
+}
+
+func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
+	if req.Name == "" {
+		res := response.StopResponse{
+			BaseResponse: response.BaseResponse{
+				Success: false,
+				Error:   "name of the project flag is missing",
+			},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+
+	err := d.manager.StopProject(req.Name)
+
+	if err != nil {
+		res := response.StopResponse{
+			BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
+		}
+		response.SendJSONResponse(w, res, http.StatusInternalServerError)
+		return
+	}
+
+	res := response.StopResponse{
+		BaseResponse: response.BaseResponse{Success: true},
+		Message:      fmt.Sprintf("Project %s stopped successfully", req.Name),
 	}
 	response.SendJSONResponse(w, res, http.StatusOK)
 }
@@ -75,12 +105,19 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 	switch req.Command {
 	case "start":
 		d.handleStart(w, req)
+	case "stop":
+		d.handleStop(w, req)
+	default:
+		res := response.BaseResponse{
+			Success: false,
+			Error:   fmt.Sprintf("Command %s is not configured", req.Command),
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
 	}
-	// TODO add stop, status, health, add
 }
 
 func StartDaemon(m *manager.Manager) {
-	if os.Args[2] != "start" {
+	if os.Args[2] != "start" && os.Args[2] != "stop" {
 		log.Fatalf("Daemon command %s not implemented", os.Args[2])
 	}
 

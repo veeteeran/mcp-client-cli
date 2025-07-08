@@ -8,20 +8,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/viet/mcp-client-cli/internal/manager"
+	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 )
-
-type StartResponse struct {
-	Success bool   `json:"success"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
-}
-
-type StatusResponse struct {
-	Success bool                  `json:"success"`
-	Status  manager.ProjectStatus `json:"status,omitempty"`
-	Error   string                `json:"error,omitempty"`
-}
 
 func HandleClient() {
 	if len(os.Args) < 2 {
@@ -54,14 +42,14 @@ func HandleClient() {
 		resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
 
 		if postError != nil {
-			fmt.Println(postError.Error())
+			fmt.Println("HTTP Post Error:", postError.Error())
 			return
 		}
 		defer resp.Body.Close()
 
-		var startResponse StartResponse
+		var startResponse response.StartResponse
 		if decodeError := json.NewDecoder(resp.Body).Decode(&startResponse); decodeError != nil {
-			fmt.Println(decodeError.Error())
+			fmt.Println("JSON Decode Error:", decodeError.Error())
 			return
 		}
 
@@ -69,6 +57,44 @@ func HandleClient() {
 			fmt.Printf("✅ %s\n", startResponse.Message)
 		} else {
 			fmt.Printf("❌ Error: %s\n", startResponse.Error)
+		}
+	case "stop":
+		stopFlag := flag.NewFlagSet("stop", flag.ContinueOnError)
+
+		name := stopFlag.String("name", "", "Name of project to stop")
+
+		parseFlagError := stopFlag.Parse(os.Args[2:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := map[string]string{
+			"command": "stop",
+			"name":    *name,
+		}
+
+		jsonData, _ := json.Marshal(request)
+		jsonBody := bytes.NewReader(jsonData)
+
+		resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
+
+		if postError != nil {
+			fmt.Println("HTTP Post Error:", postError.Error())
+			return
+		}
+		defer resp.Body.Close()
+
+		var stopResponse response.StopResponse
+		if decodeError := json.NewDecoder(resp.Body).Decode(&stopResponse); decodeError != nil {
+			fmt.Println("JSON Decode Error:", decodeError.Error())
+			return
+		}
+
+		if stopResponse.Success {
+			fmt.Printf("✅ %s\n", stopResponse.Message)
+		} else {
+			fmt.Printf("❌ Error: %s\n", stopResponse.Error)
 		}
 	}
 }

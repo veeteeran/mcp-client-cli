@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"errors"
 	"fmt"
 	"syscall"
 	"time"
@@ -35,6 +34,7 @@ func findProject(name string, projects []config.Project) (config.Project, error)
 }
 
 func (m *Manager) StartProject(name string) error {
+	m.logger.Printf("Starting project %s", name)
 	// Check if project already running
 	if _, exists := m.runningProjects[name]; exists {
 		return fmt.Errorf("project with name '%s' is already running", name)
@@ -57,13 +57,6 @@ func (m *Manager) StartProject(name string) error {
 	}
 
 	m.runningProjects[name] = &connection
-	m.logger.Printf("Process alive after storing in map: %v", connection.Cmd.Process.Signal(syscall.Signal(0)) == nil)
-
-	if connection.Cmd.Process.Signal(syscall.Signal(0)) == nil {
-		m.logger.Printf("Process still alive before return")
-	} else {
-		m.logger.Printf("Process DEAD before return")
-	}
 
 	return nil
 }
@@ -74,17 +67,14 @@ func (m *Manager) StopProject(name string) error {
 		return fmt.Errorf("project with name '%s' is not running", name)
 	}
 
-	var stopProjectErrors []error
 	closeStdinError := connection.Stdin.Close()
 	if closeStdinError != nil {
-		m.logger.Printf("Failed to close server %s Error:%v\n", name, closeStdinError)
-		stopProjectErrors = append(stopProjectErrors, closeStdinError)
+		m.logger.Printf("Info: stdin already closed for %s: %v", name, closeStdinError)
 	}
 
 	closeStdoutError := connection.Stdout.Close()
 	if closeStdoutError != nil {
-		m.logger.Printf("Failed to close server %s: Error:%v\n", name, closeStdoutError)
-		stopProjectErrors = append(stopProjectErrors, closeStdoutError)
+		m.logger.Printf("Info: stdout already closed for %s: %v", name, closeStdoutError)
 	}
 
 	time.Sleep(2 * time.Second)
@@ -95,8 +85,7 @@ func (m *Manager) StopProject(name string) error {
 
 		sigTermError := connection.Cmd.Process.Signal(syscall.SIGTERM)
 		if sigTermError != nil {
-			m.logger.Printf("Failed to close server %s Error:%v\n", name, sigTermError)
-			stopProjectErrors = append(stopProjectErrors, sigTermError)
+			m.logger.Printf("Info: process may already be dead for %s: %v", name, sigTermError)
 		}
 
 		time.Sleep(2 * time.Second)
@@ -108,26 +97,23 @@ func (m *Manager) StopProject(name string) error {
 
 			processKillError := connection.Cmd.Process.Kill()
 			if processKillError != nil {
-				m.logger.Printf("Failed to close server %s Error:%v\n", name, processKillError)
-				stopProjectErrors = append(stopProjectErrors, processKillError)
+				m.logger.Printf("Info: process may already be dead for %s: %v", name, processKillError)
 			}
-
-			time.Sleep(2 * time.Second)
 		}
 	}
 
-	if len(stopProjectErrors) > 0 {
-		return errors.Join(stopProjectErrors...)
+	// Wait for the process to be reaped to avoid zombies
+	if connection.Cmd.Process != nil {
+		m.logger.Println("Waiting for process to be reaped...")
+		waitError := connection.Cmd.Wait()
+		if waitError != nil {
+			m.logger.Printf("Process wait error (this is usually normal): %v\n", waitError)
+		}
+		m.logger.Println("Process successfully reaped")
 	}
 
-	finalStatus := m.CheckProjectRunning(name)
-	if finalStatus.IsRunning {
-		return fmt.Errorf("project with name '%s' did not stop", name)
-	}
-
-	// The project is no longer running, remove from map
 	delete(m.runningProjects, name)
-
+	m.logger.Printf("Successfully stopped project %s", name)
 	return nil
 }
 

@@ -21,6 +21,11 @@ type StartResponse struct {
 	Message string `json:"message,omitempty"`
 }
 
+type StopResponse struct {
+	BaseResponse
+	Message string `json:"message,omitempty"`
+}
+
 type StatusResponse struct {
 	BaseResponse
 	Projects []manager.ProjectStatus `json:"projects,omitempty"`
@@ -40,7 +45,7 @@ type ResponseInterface interface {
 // Union constraint with common interface
 type DaemonResponse interface {
 	ResponseInterface
-	BaseResponse | StartResponse | StatusResponse | HealthResponse
+	BaseResponse | StartResponse | StopResponse | StatusResponse | HealthResponse
 }
 
 func SendJSONResponse[T DaemonResponse](w http.ResponseWriter, response T, statusCode int) {
