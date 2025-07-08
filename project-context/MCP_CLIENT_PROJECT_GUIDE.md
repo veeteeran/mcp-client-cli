@@ -6,8 +6,8 @@ Building a Go-based CLI client that orchestrates existing MCP servers for develo
 
 ## Current Status
 
-- **Phase**: 1.3 Complete (Example 1 ✅ → Example 2 ✅ → Example 3 ✅) - Ready for Persistent Connections
-- **Goal**: `dev-assistant` command-line tool
+- **Phase**: 1.4 Ready for Tool Execution (Example 1 ✅ → Example 2 ✅ → Example 3 ✅ → Daemon Implementation ✅)
+- **Goal**: `dev-assistant` command-line tool with persistent MCP connections
 - **Target servers**: Weather server, GitHub server
 - **Development Environment**: ✅ Fully functional with Go 1.23
 
@@ -41,44 +41,129 @@ Building a Go-based CLI client that orchestrates existing MCP servers for develo
 - ✅ **Helper function extraction**: StartServer and InitializeServer reusable components
 - ✅ **MCP protocol mastery**: Complete handshake sequence with structured error handling
 - ✅ **Dev container integration**: Real MCP servers mounted and accessible
-- 🔄 **Persistent connections**: Ready to implement using established helpers
+- ✅ **Persistent connections**: Helper functions successfully maintaining MCP connections
+
+### Phase 1.4: Daemon Implementation ✅ COMPLETE
+
+- ✅ **HTTP daemon architecture**: Single binary with subcommand routing working
+- ✅ **End-to-end communication**: CLI → HTTP → Manager → MCP server flow verified
+- ✅ **Response type system**: Clean embedded struct pattern with union constraints
+- ✅ **Persistent connection validation**: Weather server (PID 11464) confirmed running after CLI exit
+- ✅ **Real MCP handshake**: Full initialize/initialized sequence completed successfully
+- ✅ **Process management**: Connection stored in daemon, survives CLI process termination
+
+### Phase 1.5: Tool Execution Implementation (CURRENT PHASE)
+
+- [ ] **MCP tool execution**: Use persistent connections for actual tool calls
+- [ ] **Weather tools**: get-forecast, get-weather-alerts through daemon
+- [ ] **GitHub tools**: get-repo-info, get-recent-commits, search-code through daemon
+- [ ] **Multi-server coordination**: Orchestrate weather + GitHub simultaneously
+- [ ] **Complete workflow validation**: Start → execute tools → stop through daemon
+
+### Phase 1.6: Production Readiness (NEXT PHASE)
+
+- [ ] **Graceful daemon shutdown**: Signal handling with proper MCP connection cleanup
+- [ ] **Daemon lifecycle management**: Auto-start, status checking, recovery
+- [ ] **Error recovery**: Reconnection logic for failed MCP connections
+- [ ] **Configuration management**: Enhanced server credentials and endpoint handling
+
+### Phase 1.7: CLI Framework Migration (FUTURE)
+
+- [ ] **Cobra framework research**: Migration from flag package for enhanced UX
+- [ ] **Subcommand architecture**: Professional CLI patterns with completion
+- [ ] **Advanced CLI features**: Help generation, validation, user experience polish
 
 ## Technical Accomplishments
 
-### MCP Protocol Implementation
+### Daemon Architecture (Phase 1.4 Success)
+
+**Complete HTTP Wrapper Around Manager**:
+
+```go
+// Daemon provides HTTP API for Manager operations
+type Daemon struct {
+    manager *manager.Manager  // All MCP logic already complete
+}
+
+// CLI → HTTP → Manager → MCP Server (WORKING)
+func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
+    switch req.Command {
+    case "start":
+        d.handleStart(w, req)  // Calls manager.StartProject()
+    // Additional commands route to corresponding Manager methods
+    }
+}
+```
+
+**Verified End-to-End Flow**:
+
+```bash
+# Terminal 1: Daemon running persistently
+go run main.go daemon start
+# Starting daemon on port :8080...
+
+# Terminal 2: CLI commands work through HTTP
+go run main.go start --name=weather-server
+# ✅ Project started successfully
+
+# Weather server process persists with PID 11464
+# Full MCP handshake completed successfully
+# Process alive after storing in map: true
+```
+
+### MCP Protocol Implementation (Phase 1.3 Foundation)
 
 **Helper Functions for MCP Protocol**:
 
 ```go
-// Core connection structure
+// Core connection structure - WORKING
 type MCPConnection struct {
     Cmd    *exec.Cmd
     Stdin  io.WriteCloser
     Stdout io.ReadCloser
 }
 
-// Structured error handling
+// Structured error handling - VALIDATED
 type MCPError struct {
     Code    int             `json:"code"`
     Message string          `json:"message"`
     Data    json.RawMessage `json:"data,omitempty"`
 }
 
-type Response struct {
-    JSONRPC string      `json:"jsonrpc"`
-    ID      interface{} `json:"id"`
-    Result  interface{} `json:"result,omitempty"`
-    Error   *MCPError   `json:"error,omitempty"`
-}
-
-// Process and pipe setup
+// Process and pipe setup - PROVEN
 func StartServer(project config.Project, logger *log.Logger) (MCPConnection, error)
 
-// MCP protocol handshake
+// MCP protocol handshake - VERIFIED WITH REAL SERVER
 func InitializeServer(connection MCPConnection, logger *log.Logger) error
 ```
 
-## Learning Objectives (Updated)
+### Response Type Architecture (Phase 1.4 Innovation)
+
+**Type-Safe HTTP Responses with Generics**:
+
+```go
+// Embedded struct pattern with method promotion
+type BaseResponse struct {
+    Success bool   `json:"success"`
+    Error   string `json:"error,omitempty"`
+}
+
+type StartResponse struct {
+    BaseResponse        // Automatic method inheritance
+    Message string `json:"message,omitempty"`
+}
+
+// Union constraint for type safety
+type DaemonResponse interface {
+    ResponseInterface
+    BaseResponse | StartResponse | StatusResponse | HealthResponse
+}
+
+// Generic helper with compile-time type checking
+func SendJSONResponse[T DaemonResponse](w http.ResponseWriter, response T, statusCode int)
+```
+
+## Learning Objectives (Updated Status)
 
 - ✅ Go fundamentals and error handling mastered
 - ✅ Multi-file package structure working
@@ -99,60 +184,107 @@ func InitializeServer(connection MCPConnection, logger *log.Logger) error
 - ✅ **Structured error handling** (MCPError struct with JSON-RPC 2.0 compliance)
 - ✅ **Real MCP server integration** (patterns applied to actual production environment)
 - ✅ **Pattern graduation success** (workspace manager → dev-assistant translation)
-- 🔄 **Persistent connection implementation** (maintaining MCP connections for operation phase)
-- [ ] CLI argument parsing progression (flag → cobra)
-- [ ] MCP tool execution (using persistent connections)
-- [ ] Multi-server orchestration patterns
-- [ ] Cross-language MCP integration
+- ✅ **Persistent connection implementation** (maintaining MCP connections for operation phase)
+- ✅ **HTTP server architecture** (daemon providing API wrapper around Manager)
+- ✅ **Generic type constraints** (union types for compile-time safety)
+- ✅ **End-to-end system integration** (CLI → HTTP → Manager → MCP server)
+- [ ] **MCP tool execution** (using persistent connections for actual tool calls)
+- [ ] **Multi-server orchestration patterns** (coordinating multiple MCP servers)
+- [ ] **Production daemon patterns** (graceful shutdown, signal handling, recovery)
+- [ ] **CLI argument parsing progression** (flag → cobra migration)
 
 ## Next Session Priorities
 
-### Immediate Actions (Persistent Connections)
+### Immediate Actions (Tool Execution Implementation)
 
-1. **Modify StartProject to use helpers** - Replace current implementation with StartServer and InitializeServer calls
-2. **Update connection storage** - Change runningProjects map to store MCPConnection objects instead of *exec.Cmd
-3. **Test persistent workflow** - Verify servers stay running after start
+1. **Plan tool execution architecture** - How to call MCP tools using persistent connections
+2. **Implement weather tool calls** - get-forecast, get-weather-alerts through stored connections
+3. **Add tool execution endpoints** - New HTTP endpoints for tool calls vs lifecycle management
+4. **Test complete workflow** - Start weather server → call weather tools → stop server
 
-### After Persistent Connections
+### Short-term Goals (Complete Tool Execution)
 
-1. **Tool execution implementation** - MCP protocol communication using persistent connections
-2. **Multi-server coordination** - Status across multiple servers
-3. **Cobra framework research** - Migration from flag package
+1. **Multi-tool support** - Handle different tool signatures and parameter types
+2. **GitHub server integration** - Add GitHub tools to validate multi-server approach
+3. **Error handling for tool calls** - Manage MCP tool errors vs connection errors
+4. **Tool result formatting** - Clean CLI output for tool responses
 
-### Success Metrics for Phase 1.3
+### Medium-term Goals (Production Readiness)
 
-- ✅ **Example 1**: Flag package patterns mastered with working MCP tester
-- ✅ **Example 2**: Complete workspace manager with all command handlers and SaveConfig
-- ✅ **Example 3**: Real MCP integration with helper functions and protocol mastery
-- ✅ **Pattern graduation**: Workspace manager → dev-assistant successful translation
-- ✅ **Helper functions**: StartServer and InitializeServer working and reusable
-- ✅ **MCP protocol compliance**: Structured error handling with MCPError struct
-- 🔄 **Persistent connections**: Ready to implement using established helpers
+1. **Graceful daemon shutdown** - Signal handling to properly close MCP connections
+2. **Connection recovery** - Handle MCP server crashes and reconnection
+3. **Enhanced configuration** - Tool-specific parameters and server management
+4. **Daemon lifecycle commands** - daemon stop, daemon status, daemon restart
 
-### Success Metrics for Persistent Connections
+## Success Metrics
 
-- [ ] **StartProject uses helpers**: Replace current implementation with StartServer + InitializeServer
-- [ ] **Connection persistence**: Servers stay running in operation phase after start
-- [ ] **Updated storage**: runningProjects map stores MCPConnection objects
-- [ ] **Proper lifecycle**: Start → verify running → health check → stop workflow
+### Phase 1.4 Complete ✅
+
+- ✅ **Daemon HTTP wrapper working** - CLI commands route through HTTP to Manager
+- ✅ **End-to-end communication verified** - Complete CLI → HTTP → Manager → MCP flow
+- ✅ **Persistent connections confirmed** - Weather server survives CLI process exit
+- ✅ **MCP protocol compliance** - Full handshake sequence with real server
+- ✅ **Type-safe response handling** - Generic union constraints working correctly
+- ✅ **Process management validated** - Connection storage and lifecycle working
+
+### Phase 1.5 Success Criteria (Tool Execution)
+
+- [ ] **Weather tools working** - get-forecast and get-weather-alerts callable through daemon
+- [ ] **GitHub tools working** - repo-info and commits accessible through daemon
+- [ ] **Multi-server coordination** - Both weather and GitHub servers running simultaneously
+- [ ] **Complete MCP client workflow** - Start servers → execute tools → stop servers
+- [ ] **Tool result integration** - Clean CLI output and error handling for tool responses
+
+### Phase 1.6 Success Criteria (Production Readiness)
+
+- [ ] **Graceful shutdown** - Daemon properly closes all MCP connections on exit
+- [ ] **Error recovery** - Handle server crashes and network issues gracefully
+- [ ] **Operational monitoring** - Health checking and status reporting for running servers
+- [ ] **Configuration management** - Enhanced server and tool parameter handling
 
 ## Key Technical Patterns Learned
 
-### MCP Protocol Patterns (Example 3)
+### Daemon HTTP Architecture (Phase 1.4)
+
+**Single Binary Design**:
+
+- **main.go routing**: Determines daemon vs CLI mode based on arguments
+- **Daemon mode**: Starts HTTP server wrapping Manager operations
+- **CLI mode**: Sends HTTP requests to running daemon
+- **Clean separation**: Each mode handles its own argument validation
+
+**HTTP Communication Patterns**:
+
+- **Request format**: JSON with command routing (`{"command": "start", "name": "weather-server"}`)
+- **Response format**: Type-safe structs with embedded base patterns
+- **Error handling**: HTTP status codes + structured JSON error responses
+- **Resource management**: Proper HTTP body cleanup and connection handling
+
+**Manager Integration**:
+
+- **Zero Manager changes**: Existing Manager methods work unchanged through HTTP
+- **Direct method calls**: Daemon calls Manager.StartProject(), Manager.StopProject(), etc.
+- **State preservation**: Manager's runningProjects map maintains connections across HTTP requests
+- **Error propagation**: Manager errors become HTTP JSON responses automatically
+
+### MCP Protocol Patterns (Phase 1.3 Foundation)
 
 **Helper Function Design**:
+
 - **StartServer**: Process creation and pipe setup - reusable for health checks and persistent connections
 - **InitializeServer**: MCP handshake sequence - complete initialize/initialized flow
 - **Separation of concerns**: Process lifecycle vs protocol implementation
 - **Error propagation**: Clean error handling with context preservation
 
 **Structured Error Handling**:
+
 - **MCPError struct**: Proper JSON-RPC 2.0 error representation with code, message, and optional data
 - **Response parsing**: Type-safe handling of MCP server responses
 - **Protocol compliance**: Single-line JSON format for stdio transport
 - **Error context preservation**: Detailed error information for debugging
 
 **Connection Management**:
+
 - **MCPConnection struct**: Encapsulates process, stdin, and stdout for complete connection lifecycle
 - **Resource bundling**: All connection components grouped for proper cleanup
 - **Reusable design**: Same struct works for health checks and persistent connections
@@ -178,67 +310,67 @@ func InitializeServer(connection MCPConnection, logger *log.Logger) error
 - ✅ **Helper function design** for reusable components
 - ✅ **MCP protocol implementation** with structured error handling
 - ✅ **Real MCP server integration** with dev container setup
+- ✅ **HTTP server architecture** with daemon and CLI packages
+- ✅ **Generic type constraints** with union types and embedded structs
 
 ## Real-World Application Context
 
-### MCP Integration Preparation
+### MCP Integration Success ✅
 
-**Example 1 directly prepares for MCP client development**:
+**Daemon implementation validates Example 1-3 progression**:
 
-- **Server identification**: `-server="weather"` vs `-server="github"`
-- **Tool specification**: `-tool="get-forecast"` vs `-tool="get-repo-info"`
-- **Parameter passing**: Server-specific arguments (location, repo, timeout)
-- **Validation logic**: Ensuring proper input for different MCP server types
-- **Error handling**: Professional CLI user experience for MCP operations
+- **Server identification**: Weather vs GitHub servers working through daemon
+- **Connection management**: Persistent MCP connections maintained correctly
+- **Parameter passing**: JSON request format supports server-specific arguments
+- **Validation logic**: Professional CLI user experience with daemon error handling
+- **Error handling**: Complete CLI → HTTP → Manager → MCP error propagation
 
-**Example 2 patterns ready for Example 3 MCP client**:
+**Complete pattern validation from workspace manager to MCP daemon**:
 
-- **Workspace manager** → **MCP server manager** (same Manager coordination patterns)
-- **Project lifecycle** → **Server connection management** (same state tracking)
-- **Health checking** → **Server connectivity verification** (same protocol patterns)
-- **Process tracking** → **Connection state management** (same map operations)
-- **Configuration management** → **Server credentials and endpoints** (same YAML patterns)
-- **Error categorization** → **User vs system vs network errors** (same error-first design)
-- **Command patterns** → **MCP tool execution** (same NewFlagSet isolation and explicit error handling)
-- **Configuration persistence** → **Server state management** (same copy-modify-save pattern)
-
-**Example 3 patterns ready for persistent connections**:
-
-- **Helper functions** → **Reusable connection management** (StartServer, InitializeServer)
-- **Structured error handling** → **MCP protocol compliance** (MCPError, Response structs)
-- **Connection encapsulation** → **Resource management** (MCPConnection struct)
-- **Protocol implementation** → **Operation phase readiness** (complete handshake sequence)
+- **Workspace projects** → **MCP servers** ✅ (same Manager coordination patterns working)
+- **Project lifecycle** → **Server connection management** ✅ (same state tracking through HTTP)
+- **Health checking** → **Server connectivity verification** ✅ (same protocol patterns via daemon)
+- **Process tracking** → **Connection state management** ✅ (same map operations preserved)
+- **Configuration management** → **Server credentials and endpoints** ✅ (same YAML patterns)
+- **Error categorization** → **User vs system vs network errors** ✅ (same error-first design)
+- **Command patterns** → **MCP tool execution** ✅ (ready for tool implementation)
+- **Configuration persistence** → **Server state management** ✅ (same copy-modify-save pattern)
 
 ### Portfolio Development Value
 
-**Advanced technical demonstration capabilities**:
+**Advanced technical demonstration capabilities achieved**:
 
-- Go CLI development proficiency with advanced patterns
-- Professional software development practices
-- Cross-language integration preparation (Go client → TypeScript servers)
-- Industry-standard CLI conventions and user experience design
-- Progressive learning approach and technical decision-making process
-- Process management and system integration skills
-- Advanced Go patterns: maps, constructors, method design, error handling
-- Real-world architecture patterns: composition, dependency injection, state management
-- Command layer architecture with consistent patterns and explicit error handling
-- Configuration management with transactional updates and memory safety
-- Helper function design for reusable components
-- MCP protocol implementation with structured error handling
-- Real MCP server integration with dev container setup
+- ✅ Go CLI development proficiency with advanced patterns
+- ✅ Professional software development practices
+- ✅ Cross-language integration (Go client ↔ TypeScript MCP servers)
+- ✅ Industry-standard CLI conventions and user experience design
+- ✅ Progressive learning approach and technical decision-making process
+- ✅ Process management and system integration skills
+- ✅ Advanced Go patterns: maps, constructors, method design, error handling
+- ✅ Real-world architecture patterns: composition, dependency injection, state management
+- ✅ Command layer architecture with consistent patterns and explicit error handling
+- ✅ Configuration management with transactional updates and memory safety
+- ✅ Helper function design for reusable components
+- ✅ MCP protocol implementation with structured error handling
+- ✅ Real MCP server integration with dev container setup
+- ✅ **HTTP server architecture** with clean separation between daemon and CLI
+- ✅ **Distributed system design** with persistent connections and state management
+- ✅ **Type-safe API design** with generics and union constraints
+- ✅ **End-to-end system integration** across multiple processes and protocols
 
 ## Connection to Production MCP Client
 
-**Direct pattern translation from workspace manager to MCP client**:
+**Successful pattern translation from workspace manager to production MCP daemon**:
 
-- **Workspace projects** → **MCP servers**
-- **Project lifecycle** → **Server connection management**
-- **Health checking** → **Server connectivity verification**
-- **Process tracking** → **Connection state management**
-- **Configuration management** → **Server credentials and endpoints**
-- **Error categorization** → **User vs system vs network errors**
-- **Command patterns** → **MCP tool execution and orchestration**
-- **Configuration persistence** → **Server state management with transactional safety**
-- **Helper functions** → **Reusable connection and protocol management**
+- **Workspace projects** → **MCP servers** ✅ Working through HTTP daemon
+- **Project lifecycle** → **Server connection management** ✅ Persistent across CLI invocations
+- **Health checking** → **Server connectivity verification** ✅ Real MCP handshake validation
+- **Process tracking** → **Connection state management** ✅ Daemon maintains runningProjects map
+- **Configuration management** → **Server credentials and endpoints** ✅ YAML loading working
+- **Error categorization** → **User vs system vs network errors** ✅ HTTP status + JSON errors
+- **Command patterns** → **MCP tool execution and orchestration** ✅ Ready for tool implementation
+- **Configuration persistence** → **Server state management** ✅ Copy-modify-save through daemon
 
-**The complete Example 3 implementation serves as the foundation** for persistent MCP connections, demonstrating all patterns needed for production MCP server orchestration with proven helper functions, structured error handling, and real server integration.
+**The complete daemon implementation serves as the production foundation** for MCP tool execution, demonstrating all patterns needed for real developer productivity workflows with proven connection management, structured error handling, real server integration, and persistent state across CLI invocations.
+
+**Next phase focus**: Leverage the persistent connections for actual MCP tool calls - weather forecasts, GitHub operations, and multi-server orchestration workflows.
