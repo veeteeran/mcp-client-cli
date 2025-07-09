@@ -3,14 +3,14 @@ defaults:
   log_level: "info"
 
 projects:
-  - name: "weather-server"
+  - name: "weather"
     path: "/workspaces/mcp-server-tutorial"
     type: "mcp-server"
     command: "node build/index.js"
     mode: "stdio"
     description: "Weather MCP server"
 
-  - name: "github-server"
+  - name: "github"
     path: "/workspaces/github-mcp-server"
     type: "mcp-server"
     command: "node build/index.js"
