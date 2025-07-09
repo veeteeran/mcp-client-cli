@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/manager"
@@ -16,10 +17,13 @@ type Daemon struct {
 }
 
 type DaemonRequest struct {
-	Command string `json:"command"`
-	Name    string `json:"name,omitempty"`
-	Path    string `json:"path,omitempty"`
-	Type    string `json:"type,omitempty"`
+	Command   string `json:"command"`
+	Name      string `json:"name,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Type      string `json:"type,omitempty"`
+	Tool      string `json:"tool,omitempty"`
+	Latitude  string `json:"latitude,omitempty"`
+	Longitude string `json:"longitude,omitempty"`
 }
 
 func NewDaemon(m *manager.Manager) *Daemon {
@@ -85,6 +89,63 @@ func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
 	response.SendJSONResponse(w, res, http.StatusOK)
 }
 
+func (d Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
+	if req.Tool == "" {
+		res := response.StopResponse{
+			BaseResponse: response.BaseResponse{
+				Success: false,
+				Error:   "name of the tool is missing",
+			},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+	serverName := req.Command
+	latitude, latitudeErr := strconv.ParseFloat(req.Latitude, 64)
+	if latitudeErr != nil {
+		res := response.ToolResponse{
+			BaseResponse: response.BaseResponse{
+				Success: false,
+				Error:   fmt.Sprintf("invalid latitude: %s", req.Latitude),
+			},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+
+	longitude, longitudeErr := strconv.ParseFloat(req.Longitude, 64)
+	if longitudeErr != nil {
+		res := response.ToolResponse{
+			BaseResponse: response.BaseResponse{
+				Success: false,
+				Error:   fmt.Sprintf("invalid longitude: %s", req.Longitude),
+			},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+
+	params := manager.WeatherForecastParams{
+		Latitude:  latitude,
+		Longitude: longitude,
+	}
+	toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+	if toolCallError != nil {
+		res := response.ToolResponse{
+			BaseResponse: response.BaseResponse{Success: false, Error: toolCallError.Error()},
+		}
+
+		response.SendJSONResponse(w, res, http.StatusInternalServerError)
+		return
+	}
+
+	res := response.ToolResponse{
+		BaseResponse: response.BaseResponse{Success: true},
+		Result:       toolResult,
+	}
+	response.SendJSONResponse(w, res, http.StatusOK)
+}
+
 func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 	// Only accept POST requests
 	if r.Method != http.MethodPost {
@@ -107,6 +168,8 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		d.handleStart(w, req)
 	case "stop":
 		d.handleStop(w, req)
+	case "weather":
+		d.handleToolCall(w, req)
 	default:
 		res := response.BaseResponse{
 			Success: false,

@@ -1,7 +1,10 @@
 package manager
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"syscall"
 	"time"
 
@@ -140,4 +143,122 @@ func (m *Manager) GetProjectStatus() []ProjectStatus {
 	}
 
 	return statuses
+}
+
+type ToolParameter interface {
+	ToMap() map[string]interface{}
+}
+
+type WeatherForecastParams struct {
+	Latitude  float64
+	Longitude float64
+}
+
+func (w WeatherForecastParams) ToMap() map[string]interface{} {
+	return map[string]interface{}{
+		"latitude":  w.Latitude,
+		"longitude": w.Longitude,
+	}
+}
+
+type MCPToolParams struct {
+	Name      string                 `json:"name"`
+	Arguments map[string]interface{} `json:"arguments"`
+}
+
+type MCPToolRequest struct {
+	JSONRPC string        `json:"jsonrpc"`
+	Id      int           `json:"id"`
+	Method  string        `json:"method"`
+	Params  MCPToolParams `json:"params"`
+}
+
+type Content struct {
+	Type string
+	Text string
+}
+type ToolResult struct {
+	Content []Content
+	IsError bool
+}
+type MCPToolResponse struct {
+	JSONRPC string
+	Id      int
+	Result  ToolResult
+}
+
+func getMCPToolRequest(toolName string, params ToolParameter) MCPToolRequest {
+	return MCPToolRequest{
+		JSONRPC: "2.0",
+		Method:  "tools/call",
+		Params: MCPToolParams{
+			Name:      toolName,
+			Arguments: params.ToMap(),
+		},
+	}
+}
+
+func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (ToolResult, error) {
+	connection, exists := m.runningProjects[serverName]
+	if !exists {
+		return ToolResult{}, fmt.Errorf("server %s not running", serverName)
+	}
+
+	m.logger.Printf("server %s calling tool %s", serverName, toolName)
+
+	mcpRequest := getMCPToolRequest(toolName, params)
+	requestBytes, marshalError := json.Marshal(mcpRequest)
+	if marshalError != nil {
+		return ToolResult{}, fmt.Errorf("failed to marshal tool request: %w", marshalError)
+	}
+
+	request := string(requestBytes)
+	m.logger.Printf("Sending tool call request %s\n", request)
+
+	_, mcpToolRequestError := connection.Stdin.Write([]byte(request + "\n"))
+	if mcpToolRequestError != nil {
+		m.logger.Printf("Failed to write mcpToolRequest: %v\n", mcpToolRequestError)
+		return ToolResult{}, mcpToolRequestError
+	}
+
+	m.logger.Printf("MCP tool request sent successfully\n")
+
+	// Log what we're trying to read
+	m.logger.Printf("Waiting for %s server response...\n", serverName)
+
+	// parse server response for errors
+	mcpToolReadBuffer := make([]byte, 8192)
+	n, stdoutReadError := connection.Stdout.Read(mcpToolReadBuffer)
+	if stdoutReadError != nil {
+		m.logger.Printf("Failed to read response: %v (read %d bytes)\n", stdoutReadError, n)
+		if n > 0 {
+			m.logger.Printf("Partial response received: %s\n", string(mcpToolReadBuffer[:n]))
+		}
+		return ToolResult{}, stdoutReadError
+	}
+	m.logger.Printf("Received %d bytes: %s\n", n, string(mcpToolReadBuffer[:n]))
+
+	var mcpToolResponse MCPToolResponse
+	unmarshalError := json.Unmarshal(mcpToolReadBuffer[:n], &mcpToolResponse)
+	if unmarshalError != nil {
+		m.logger.Printf("Failed to parse server response: %v", unmarshalError)
+		return ToolResult{}, unmarshalError
+	}
+
+	if mcpToolResponse.Result.IsError {
+		m.logger.Printf("Server returned MCP tool error")
+
+		var mcpToolErrorResponse []string
+		if len(mcpToolResponse.Result.Content) > 0 {
+			for _, c := range mcpToolResponse.Result.Content {
+				m.logger.Printf("Error : %s", c.Text)
+				mcpToolErrorResponse = append(mcpToolErrorResponse, c.Text)
+			}
+		}
+
+		return ToolResult{}, errors.New(strings.Join(mcpToolErrorResponse, " "))
+	}
+	// fmt.Println("MCP Response", mcpToolResponse.Result.Content)
+
+	return ToolResult{Content: mcpToolResponse.Result.Content, IsError: mcpToolResponse.Result.IsError}, nil
 }

@@ -96,5 +96,59 @@ func HandleClient() {
 		} else {
 			fmt.Printf("❌ Error: %s\n", stopResponse.Error)
 		}
+	case "weather":
+		if len(os.Args) < 3 {
+			fmt.Println("No tool call given to dev-assistant")
+			fmt.Println("Usage: dev-assistant [server] [tool] [flags]")
+			return
+		}
+
+		tool := os.Args[2]
+
+		if tool == "get-forecast" {
+			forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
+
+			latitude := forecastFlag.String("latitude", "", "location in latitude for weather forecast")
+			longitude := forecastFlag.String("longitude", "", "location in longitude for weather forecast")
+
+			parseFlagError := forecastFlag.Parse(os.Args[3:])
+			if parseFlagError != nil {
+				fmt.Println(parseFlagError.Error())
+				return
+			}
+
+			request := map[string]string{
+				"command":   "weather",
+				"tool":      tool,
+				"latitude":  *latitude,
+				"longitude": *longitude,
+			}
+
+			jsonData, _ := json.Marshal(request)
+			jsonBody := bytes.NewReader(jsonData)
+
+			resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
+
+			if postError != nil {
+				fmt.Println("HTTP Post Error:", postError.Error())
+				return
+			}
+			defer resp.Body.Close()
+
+			var toolResponse response.ToolResponse
+			if decodeError := json.NewDecoder(resp.Body).Decode(&toolResponse); decodeError != nil {
+				fmt.Println("JSON Decode Error:", decodeError.Error())
+				return
+			}
+
+			if toolResponse.Success {
+				for _, c := range toolResponse.Result.Content {
+					fmt.Printf("✅ %s\n", c.Text)
+				}
+			} else {
+				fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+			}
+			return
+		}
 	}
 }
