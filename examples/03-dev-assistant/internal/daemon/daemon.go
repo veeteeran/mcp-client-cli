@@ -9,6 +9,7 @@ import (
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/manager"
+	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
 type Daemon struct {
@@ -100,6 +101,16 @@ func (d Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 		return
 	}
 	serverName := req.Command
+
+	forecastParamsError := validation.ValidateGetForecastParams(req.Latitude, req.Longitude)
+	if forecastParamsError != nil {
+		res := response.ToolResponse{
+			BaseResponse: response.BaseResponse{Success: false, Error: forecastParamsError.Error()},
+		}
+
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
 
 	params := manager.WeatherForecastParams{
 		Latitude:  req.Latitude,

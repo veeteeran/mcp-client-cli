@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
+	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
 func HandleClient() {
@@ -114,6 +115,12 @@ func HandleClient() {
 			parseFlagError := forecastFlag.Parse(os.Args[3:])
 			if parseFlagError != nil {
 				fmt.Println(parseFlagError.Error())
+				return
+			}
+
+			forecastParamsError := validation.ValidateGetForecastParams(*latitude, *longitude)
+			if forecastParamsError != nil {
+				fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
 				return
 			}
 
