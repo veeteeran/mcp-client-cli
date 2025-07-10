@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/manager"
@@ -17,13 +16,13 @@ type Daemon struct {
 }
 
 type DaemonRequest struct {
-	Command   string `json:"command"`
-	Name      string `json:"name,omitempty"`
-	Path      string `json:"path,omitempty"`
-	Type      string `json:"type,omitempty"`
-	Tool      string `json:"tool,omitempty"`
-	Latitude  string `json:"latitude,omitempty"`
-	Longitude string `json:"longitude,omitempty"`
+	Command   string  `json:"command"`
+	Name      string  `json:"name,omitempty"`
+	Path      string  `json:"path,omitempty"`
+	Type      string  `json:"type,omitempty"`
+	Tool      string  `json:"tool,omitempty"`
+	Latitude  float64 `json:"latitude,omitempty"`
+	Longitude float64 `json:"longitude,omitempty"`
 }
 
 func NewDaemon(m *manager.Manager) *Daemon {
@@ -101,33 +100,10 @@ func (d Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 		return
 	}
 	serverName := req.Command
-	latitude, latitudeErr := strconv.ParseFloat(req.Latitude, 64)
-	if latitudeErr != nil {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   fmt.Sprintf("invalid latitude: %s", req.Latitude),
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
-	longitude, longitudeErr := strconv.ParseFloat(req.Longitude, 64)
-	if longitudeErr != nil {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   fmt.Sprintf("invalid longitude: %s", req.Longitude),
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
 
 	params := manager.WeatherForecastParams{
-		Latitude:  latitude,
-		Longitude: longitude,
+		Latitude:  req.Latitude,
+		Longitude: req.Longitude,
 	}
 	toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
 	if toolCallError != nil {

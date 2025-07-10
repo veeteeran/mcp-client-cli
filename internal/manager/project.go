@@ -258,7 +258,6 @@ func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (T
 
 		return ToolResult{}, errors.New(strings.Join(mcpToolErrorResponse, " "))
 	}
-	// fmt.Println("MCP Response", mcpToolResponse.Result.Content)
 
 	return ToolResult{Content: mcpToolResponse.Result.Content, IsError: mcpToolResponse.Result.IsError}, nil
 }

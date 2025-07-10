@@ -108,8 +108,8 @@ func HandleClient() {
 		if tool == "get-forecast" {
 			forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
 
-			latitude := forecastFlag.String("latitude", "", "location in latitude for weather forecast")
-			longitude := forecastFlag.String("longitude", "", "location in longitude for weather forecast")
+			latitude := forecastFlag.Float64("latitude", 0, "location in latitude for weather forecast")
+			longitude := forecastFlag.Float64("longitude", 0, "location in longitude for weather forecast")
 
 			parseFlagError := forecastFlag.Parse(os.Args[3:])
 			if parseFlagError != nil {
@@ -117,7 +117,7 @@ func HandleClient() {
 				return
 			}
 
-			request := map[string]string{
+			request := map[string]interface{}{
 				"command":   "weather",
 				"tool":      tool,
 				"latitude":  *latitude,
