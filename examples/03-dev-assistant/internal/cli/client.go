@@ -8,9 +8,71 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/daemon"
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
+
+func handleWeatherTools() {
+	if len(os.Args) < 4 {
+		fmt.Println("No tool call given to dev-assistant")
+		fmt.Println("Usage: dev-assistant <commmand> [server] [tool] [parameters]")
+		return
+	}
+
+	tool := os.Args[3]
+
+	switch tool {
+	case "get-forecast":
+		forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
+
+		latitude := forecastFlag.Float64("latitude", 0, "location in latitude for weather forecast")
+		longitude := forecastFlag.Float64("longitude", 0, "location in longitude for weather forecast")
+
+		parseFlagError := forecastFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		forecastParamsError := validation.ValidateGetForecastParams(*latitude, *longitude)
+		if forecastParamsError != nil {
+			fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
+			return
+		}
+
+		request := daemon.NewForecastRequest(*latitude, *longitude)
+
+		jsonData, _ := json.Marshal(request)
+		jsonBody := bytes.NewReader(jsonData)
+
+		resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
+
+		if postError != nil {
+			fmt.Println("HTTP Post Error:", postError.Error())
+			return
+		}
+		defer resp.Body.Close()
+
+		var toolResponse response.ToolResponse
+		if decodeError := json.NewDecoder(resp.Body).Decode(&toolResponse); decodeError != nil {
+			fmt.Println("JSON Decode Error:", decodeError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
+	default:
+		fmt.Printf("tool %s not configured for weather server", tool)
+		// TODO: when tool/list implemented give what tools are available
+	}
+}
 
 func HandleClient() {
 	if len(os.Args) < 2 {
@@ -97,65 +159,7 @@ func HandleClient() {
 		} else {
 			fmt.Printf("❌ Error: %s\n", stopResponse.Error)
 		}
-	case "weather":
-		if len(os.Args) < 3 {
-			fmt.Println("No tool call given to dev-assistant")
-			fmt.Println("Usage: dev-assistant [server] [tool] [flags]")
-			return
-		}
-
-		tool := os.Args[2]
-
-		if tool == "get-forecast" {
-			forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
-
-			latitude := forecastFlag.Float64("latitude", 0, "location in latitude for weather forecast")
-			longitude := forecastFlag.Float64("longitude", 0, "location in longitude for weather forecast")
-
-			parseFlagError := forecastFlag.Parse(os.Args[3:])
-			if parseFlagError != nil {
-				fmt.Println(parseFlagError.Error())
-				return
-			}
-
-			forecastParamsError := validation.ValidateGetForecastParams(*latitude, *longitude)
-			if forecastParamsError != nil {
-				fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
-				return
-			}
-
-			request := map[string]interface{}{
-				"command":   "weather",
-				"tool":      tool,
-				"latitude":  *latitude,
-				"longitude": *longitude,
-			}
-
-			jsonData, _ := json.Marshal(request)
-			jsonBody := bytes.NewReader(jsonData)
-
-			resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
-
-			if postError != nil {
-				fmt.Println("HTTP Post Error:", postError.Error())
-				return
-			}
-			defer resp.Body.Close()
-
-			var toolResponse response.ToolResponse
-			if decodeError := json.NewDecoder(resp.Body).Decode(&toolResponse); decodeError != nil {
-				fmt.Println("JSON Decode Error:", decodeError.Error())
-				return
-			}
-
-			if toolResponse.Success {
-				for _, c := range toolResponse.Result.Content {
-					fmt.Printf("✅ %s\n", c.Text)
-				}
-			} else {
-				fmt.Printf("❌ Error: %s\n", toolResponse.Error)
-			}
-			return
-		}
+	case "tool":
+		handleWeatherTools()
 	}
 }
