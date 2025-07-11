@@ -13,20 +13,26 @@ import (
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
-func sendPostRequest(request daemon.DaemonRequest) (*http.Response, error) {
+func sendPostRequest[T response.DaemonResponse](request daemon.DaemonRequest, response *T) error {
 	jsonData, marshalError := json.Marshal(request)
 	if marshalError != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", marshalError)
+		return fmt.Errorf("failed to marshal request: %w", marshalError)
 	}
 
 	jsonBody := bytes.NewReader(jsonData)
 	resp, postError := http.Post("http://localhost:8080", "application/json", jsonBody)
 
 	if postError != nil {
-		return nil, fmt.Errorf("failed to send request: %w", postError)
+		return fmt.Errorf("failed to send request: %w", postError)
 	}
 
-	return resp, nil
+	defer resp.Body.Close()
+
+	if decodeError := json.NewDecoder(resp.Body).Decode(&response); decodeError != nil {
+		return fmt.Errorf("failed to decode response: %w", decodeError)
+	}
+
+	return nil
 }
 
 func handleWeatherTools() {
@@ -59,16 +65,10 @@ func handleWeatherTools() {
 
 		request := daemon.NewForecastRequest(*latitude, *longitude)
 
-		resp, postRequestError := sendPostRequest(request)
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
 		if postRequestError != nil {
 			fmt.Println("post request failed:", postRequestError.Error())
-			return
-		}
-		defer resp.Body.Close()
-
-		var toolResponse response.ToolResponse
-		if decodeError := json.NewDecoder(resp.Body).Decode(&toolResponse); decodeError != nil {
-			fmt.Println("failed to decode response:", decodeError.Error())
 			return
 		}
 
@@ -111,16 +111,10 @@ func HandleClient() {
 			Name:    *name,
 		}
 
-		resp, postRequestError := sendPostRequest(request)
+		var startResponse response.StartResponse
+		postRequestError := sendPostRequest(request, &startResponse)
 		if postRequestError != nil {
 			fmt.Println("post request failed:", postRequestError.Error())
-			return
-		}
-		defer resp.Body.Close()
-
-		var startResponse response.StartResponse
-		if decodeError := json.NewDecoder(resp.Body).Decode(&startResponse); decodeError != nil {
-			fmt.Println("failed to decode response:", decodeError.Error())
 			return
 		}
 
@@ -145,16 +139,10 @@ func HandleClient() {
 			Name:    *name,
 		}
 
-		resp, postRequestError := sendPostRequest(request)
+		var stopResponse response.StopResponse
+		postRequestError := sendPostRequest(request, &stopResponse)
 		if postRequestError != nil {
 			fmt.Println("post request failed:", postRequestError.Error())
-			return
-		}
-		defer resp.Body.Close()
-
-		var stopResponse response.StopResponse
-		if decodeError := json.NewDecoder(resp.Body).Decode(&stopResponse); decodeError != nil {
-			fmt.Println("failed to decode response:", decodeError.Error())
 			return
 		}
 
