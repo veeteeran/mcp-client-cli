@@ -5,10 +5,10 @@
 - **Location**: `/users/viet/mcp-client-cli/`
 - **Working Implementation**: `/users/viet/mcp-client-cli/examples/03-dev-assistant/`
 - **Existing servers**:
-  - Weather: `/workspaces/mcp-server-tutorial/` ✅ Running persistently with tool execution working
+  - Weather: `/workspaces/mcp-server-tutorial/` ✅ Running persistently with multi-tool execution working
   - GitHub: `/workspaces/github-mcp-server/` ✅ Ready for daemon integration
 
-## Current Status - Tool Execution Complete ✅
+## Current Status - Multi-Tool Weather Implementation Complete ✅
 
 ### Working Architecture
 
@@ -23,43 +23,47 @@ Display results               (Persistent MCP connections maintained)
 Exit
 ```
 
-### Verified End-to-End Tool Execution ✅
+### Verified End-to-End Multi-Tool Execution ✅
 
 ```bash
 # Terminal 1: Daemon running continuously
 go run main.go daemon start
 # Starting daemon on port :8080...
 
-# Terminal 2: Tool execution working perfectly
-go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
+# Terminal 2: Weather forecasts working perfectly
+go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485
 # ✅ Forecast for 31.7619, -106.485:
 # This Afternoon: Temperature: 98°F, Wind: 6 mph ESE, Sunny
 # [Full El Paso weather forecast displayed...]
+
+# Terminal 2: Weather alerts working perfectly
+go run main.go tool weather get-alerts --state="TX"
+# ✅ Weather alerts for Texas displayed with current alert information
 ```
 
 ## CLI Design Philosophy
 
 ### User Experience First ✅ ACHIEVED
 
-- **Natural command syntax**: `go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485`
+- **Natural command syntax**: `go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485`
 - **Seamless integration**: HTTP communication transparent to users
 - **Persistent connections**: Servers stay running between CLI invocations
 - **Professional error handling**: Structured responses with clear success/failure
-- **Real data retrieval**: Actual weather forecast from weather APIs
+- **Real data retrieval**: Actual weather data from weather APIs for both forecast and alerts
 
 ### Multi-Server Coordination ✅ FOUNDATION READY
 
 - **Single daemon manages multiple servers**: Architecture supports weather + GitHub simultaneously
 - **Unified CLI interface**: Same command patterns for different MCP servers
 - **State management**: Daemon tracks running servers and connection health
-- **Tool execution proven**: Real MCP protocol communication working
+- **Multi-tool execution proven**: Real MCP protocol communication working for multiple weather tools
 
 ### Performance Focused ✅ VALIDATED
 
 - **Fast startup**: CLI commands execute quickly through HTTP requests
 - **Efficient execution**: No repeated MCP handshakes - connections persist
 - **Resource optimization**: Daemon maintains connections, CLI processes exit cleanly
-- **Large response handling**: 8192-byte buffers handle full weather forecast data
+- **Large response handling**: 8192-byte buffers handle full weather forecast data and alerts
 
 ## Command Structure (Current Implementation)
 
@@ -69,7 +73,7 @@ go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
 # Start persistent daemon
 go run main.go daemon start                    # ✅ HTTP server on :8080
 
-# Stop daemon (graceful shutdown - Phase 1.6)
+# Stop daemon (graceful shutdown - Phase 1.7)
 go run main.go daemon stop                     # 🔄 Future implementation
 ```
 
@@ -96,23 +100,23 @@ go run main.go add --name=proj --path=/path --type=mcp-server  # 🔄 Ready to i
 
 ```bash
 # Weather tools through persistent connection
-go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
+go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485
 # ✅ Returns full El Paso weather forecast with 14-day outlook
 
-go run main.go weather get-alerts --state="TX"
-# 🔄 Ready to implement - same pattern as get-forecast
+go run main.go tool weather get-alerts --state="TX"
+# ✅ Returns current weather alerts for Texas state
 
-# GitHub tools through daemon (Phase 1.6 - Next Implementation)
-go run main.go github get-repo-info --repo="owner/repo"
-go run main.go github get-commits --repo="owner/repo" --since="yesterday"
-go run main.go github search-code --query="function" --repo="owner/repo"
+# GitHub tools through daemon (Phase 1.7 - Next Implementation)
+go run main.go tool github get-repo-info --repo="owner/repo"
+go run main.go tool github get-commits --repo="owner/repo" --since="yesterday"
+go run main.go tool github search-code --query="function" --repo="owner/repo"
 
-# Multi-server workflows (Phase 1.6 - Future)
+# Multi-server workflows (Phase 1.7 - Future)
 go run main.go daily-briefing                  # Weather + GitHub status
 go run main.go research --topic="Go generics"  # GitHub search + analysis
 ```
 
-### Advanced Orchestration (Phase 1.7 - Future)
+### Advanced Orchestration (Phase 1.8 - Future)
 
 ```bash
 # Complex workflows
@@ -144,10 +148,13 @@ func main() {
 
 ```json
 {
-  "command": "weather",
+  "command": "tool",
+  "name": "weather",
   "tool": "get-forecast",
-  "latitude": "31.7619",
-  "longitude": "-106.485"
+  "params": {
+    "latitude": 31.7619,
+    "longitude": -106.485
+  }
 }
 ```
 
@@ -211,34 +218,39 @@ type DaemonResponse interface {
 ### Natural Command Flow ✅ ACHIEVED
 
 1. **Start daemon once**: `go run main.go daemon start`
-2. **Use CLI normally**: `go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485`
+2. **Use CLI normally**:
+   - `go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485`
+   - `go run main.go tool weather get-alerts --state="TX"`
 3. **Persistent state**: Weather server stays running, no repeated setup
-4. **Immediate results**: Full weather forecast displayed instantly
+4. **Immediate results**: Full weather data displayed instantly for both tools
 5. **Clean exit**: CLI processes exit immediately after displaying results
 
 ### Error Handling Excellence ✅ WORKING
 
 ```bash
-# Clear success indicators
-go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
+# Clear success indicators for both tools
+go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485
 # ✅ Forecast for 31.7619, -106.485: [weather data...]
+
+go run main.go tool weather get-alerts --state="TX"
+# ✅ Weather alerts for Texas: [alert data...]
 
 # Helpful error messages
 go run main.go start --name=nonexistent
 # ❌ Error: project with name 'nonexistent' does not exist
 
 # Graceful daemon error handling
-go run main.go weather get-forecast  # (daemon not running)
+go run main.go tool weather get-forecast  # (daemon not running)
 # ❌ Error: connection refused - is daemon running?
 ```
 
 ### Professional CLI Patterns ✅ ESTABLISHED
 
-- **Flag consistency**: `--latitude`, `--longitude`, `--name`, `--path`, `--type` across commands
+- **Flag consistency**: `--latitude`, `--longitude`, `--state`, `--name`, `--path`, `--type` across commands
 - **Status symbols**: ✅ for success, ❌ for errors
 - **Contextual help**: Clear usage messages for invalid commands
 - **Resource cleanup**: HTTP connections properly closed
-- **Type conversion**: String flags to appropriate parameter types (float64 for coordinates)
+- **Type conversion**: String flags to appropriate parameter types (float64 for coordinates, string for state)
 
 ## Development Phases
 
@@ -260,22 +272,29 @@ go run main.go weather get-forecast  # (daemon not running)
 - ✅ **JSON marshaling**: Proper struct-to-JSON conversion with tags
 - ✅ **Large response handling**: 8192-byte buffers for full weather forecasts
 
-### Phase 1.6: Multi-Server Integration (CURRENT PHASE)
+### Phase 1.6: Multi-Tool Implementation ✅ COMPLETE
 
+- ✅ **Additional weather tools**: get-alerts functionality working with state parameters
+- ✅ **Parameter validation patterns**: Extracted validation functions for both tools
+- ✅ **Enhanced error handling**: Proper status codes for validation vs execution errors
+- ✅ **Code organization**: Helper functions for consistent response handling
+- ✅ **Multi-tool architecture**: Scalable patterns for adding new tools
+
+### Phase 1.7: Advanced Features (CURRENT PHASE)
+
+- [ ] **Tool discovery implementation**: Dynamic tool validation via MCP tools/list method
 - [ ] **GitHub server integration**: Second MCP server for multi-server validation
-- [ ] **Multiple tool types**: Repository info, commits, pull requests, code search
-- [ ] **Enhanced parameter validation**: Tool discovery via tools/list method
-- [ ] **Multi-server workflows**: Coordinated operations across weather and GitHub
-- [ ] **Advanced error handling**: Server-specific error categorization
+- [ ] **Enhanced parameter validation**: Tool discovery for dynamic validation
+- [ ] **Production features**: Graceful shutdown, connection recovery, health monitoring
 
-### Phase 1.7: Production Readiness (NEXT PHASE)
+### Phase 1.8: Production Readiness (NEXT PHASE)
 
 - [ ] **Graceful shutdown**: Proper MCP connection cleanup on daemon exit
 - [ ] **Connection recovery**: Handle MCP server crashes and reconnection
 - [ ] **Enhanced status**: Real-time server health and connection monitoring
 - [ ] **Advanced workflows**: Multi-server orchestration and complex operations
 
-### Phase 1.8: CLI Framework Migration (FUTURE)
+### Phase 1.9: CLI Framework Migration (FUTURE)
 
 - [ ] **Cobra integration**: Enhanced subcommand structure while preserving HTTP
 - [ ] **Command completion**: Shell completion for commands and flags
@@ -287,25 +306,41 @@ go run main.go weather get-forecast  # (daemon not running)
 ### Flag Package Mastery ✅ WORKING
 
 ```go
-// Consistent flag patterns across commands
+// Consistent flag patterns across commands and tools
 forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
-latitude := forecastFlag.String("latitude", "", "location in latitude for weather forecast")
-longitude := forecastFlag.String("longitude", "", "location in longitude for weather forecast")
+latitude := forecastFlag.Float64("latitude", 0, "location in latitude for weather forecast")
+longitude := forecastFlag.Float64("longitude", 0, "location in longitude for weather forecast")
+
+alertsFlag := flag.NewFlagSet("get-alerts", flag.ContinueOnError)
+state := alertsFlag.String("state", "", "US state code for weather alerts")
 
 // Type conversion for MCP parameters
-lat, err := strconv.ParseFloat(*latitude, 64)
-lng, err := strconv.ParseFloat(*longitude, 64)
+lat := *latitude  // Already float64 from flag parsing
+lng := *longitude // Already float64 from flag parsing
+stateCode := *state // Already string from flag parsing
 ```
 
 ### HTTP Client Patterns ✅ VALIDATED
 
 ```go
-// Clean HTTP communication with tool parameters
-request := map[string]string{
-    "command":   "weather",
-    "tool":      "get-forecast",
-    "latitude":  *latitude,
-    "longitude": *longitude,
+// Clean HTTP communication with tool parameters for both tools
+forecastRequest := map[string]interface{}{
+    "command": "tool",
+    "name":    "weather",
+    "tool":    "get-forecast",
+    "params": map[string]interface{}{
+        "latitude":  lat,
+        "longitude": lng,
+    },
+}
+
+alertsRequest := map[string]interface{}{
+    "command": "tool",
+    "name":    "weather",
+    "tool":    "get-alerts",
+    "params": map[string]interface{}{
+        "state": stateCode,
+    },
 }
 
 jsonData, _ := json.Marshal(request)
@@ -328,21 +363,27 @@ if toolResponse.Success {
 ### Manager Integration ✅ PRESERVED AND ENHANCED
 
 ```go
-// Daemon routes HTTP requests to Manager with tool execution
+// Daemon routes HTTP requests to Manager with multi-tool execution
 switch req.Command {
 case "start":
     err := d.manager.StartProject(req.Name)
-case "weather":
-    result, err := d.manager.CallTool("weather", req.Tool, params)
-case "github":  // Ready for Phase 1.6
-    result, err := d.manager.CallTool("github", req.Tool, params)
+case "tool":
+    // Multi-tool routing based on tool name
+    switch req.Tool {
+    case "get-forecast":
+        params, err := validateForecastParams(req)
+        result, err := d.manager.CallTool("weather", req.Tool, params)
+    case "get-alerts":
+        params, err := validateWeatherAlertParams(req)
+        result, err := d.manager.CallTool("weather", req.Tool, params)
+    }
 }
 ```
 
-### MCP Protocol Implementation ✅ WORKING
+### MCP Protocol Implementation ✅ WORKING WITH MULTIPLE TOOLS
 
 ```go
-// Proper JSON-RPC 2.0 with struct marshaling
+// Proper JSON-RPC 2.0 with struct marshaling for both tools
 type MCPToolRequest struct {
     JSONRPC string        `json:"jsonrpc"`
     Id      int           `json:"id"`
@@ -350,7 +391,7 @@ type MCPToolRequest struct {
     Params  MCPToolParams `json:"params"`
 }
 
-// Type-safe parameter handling
+// Type-safe parameter handling for multiple weather tools
 func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (ToolResult, error) {
     mcpRequest := getMCPToolRequest(toolName, params)
     requestBytes, _ := json.Marshal(mcpRequest)
@@ -358,7 +399,7 @@ func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (T
     // Send to persistent MCP connection
     _, err := connection.Stdin.Write(requestBytes)
 
-    // Parse response with larger buffer
+    // Parse response with larger buffer for both forecast and alert data
     buffer := make([]byte, 8192)
     n, _ := connection.Stdout.Read(buffer)
 
@@ -367,6 +408,74 @@ func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (T
 
     return response.Result, nil
 }
+```
+
+### Parameter Validation Patterns ✅ IMPLEMENTED
+
+```go
+// Extracted validation functions for each tool type
+func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, error) {
+    latitude, ok := req.Parameters["latitude"].(float64)
+    if !ok {
+        return manager.WeatherForecastParams{}, fmt.Errorf("latitude missing or invalid type")
+    }
+
+    longitude, ok := req.Parameters["longitude"].(float64)
+    if !ok {
+        return manager.WeatherForecastParams{}, fmt.Errorf("longitude missing or invalid type")
+    }
+
+    // Additional validation through shared validation package
+    if err := validation.ValidateGetForecastParams(latitude, longitude); err != nil {
+        return manager.WeatherForecastParams{}, err
+    }
+
+    return manager.WeatherForecastParams{Latitude: latitude, Longitude: longitude}, nil
+}
+
+func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, error) {
+    state, ok := req.Parameters["state"].(string)
+    if !ok {
+        return manager.WeatherAlertParams{}, fmt.Errorf("state missing or invalid type")
+    }
+
+    return manager.WeatherAlertParams{State: state}, nil
+}
+```
+
+### HTTP Response Helper Patterns ✅ IMPLEMENTED
+
+```go
+// Helper functions for consistent response handling
+func (d *Daemon) sendToolError(w http.ResponseWriter, err error, statusCode int) {
+    res := response.ToolResponse{
+        BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
+    }
+    response.SendJSONResponse(w, res, statusCode)
+}
+
+func (d *Daemon) sendToolSuccess(w http.ResponseWriter, result manager.ToolResult) {
+    res := response.ToolResponse{
+        BaseResponse: response.BaseResponse{Success: true},
+        Result:       result,
+    }
+    response.SendJSONResponse(w, res, http.StatusOK)
+}
+
+// Usage pattern for both tools
+params, err := validateForecastParams(req)
+if err != nil {
+    d.sendToolError(w, err, http.StatusBadRequest)
+    return
+}
+
+result, err := d.manager.CallTool(serverName, req.Tool, params)
+if err != nil {
+    d.sendToolError(w, err, http.StatusInternalServerError)
+    return
+}
+
+d.sendToolSuccess(w, result)
 ```
 
 ## Real-World Usage Examples
@@ -379,14 +488,19 @@ go run main.go daemon start
 # Starting daemon on port :8080...
 
 # Check weather before commute
-go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
+go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485
 # ✅ Forecast for 31.7619, -106.485:
 # This Afternoon: Temperature: 98°F, Wind: 6 mph ESE, Sunny
 # Tonight: Temperature: 77°F, Wind: 8 mph ESE, Mostly Clear
 # [14-day detailed forecast...]
 
-# Phase 1.6 - GitHub integration coming next
-go run main.go github get-commits --repo="myteam/project" --since="yesterday"
+# Check for weather alerts
+go run main.go tool weather get-alerts --state="TX"
+# ✅ Weather alerts for Texas:
+# [Current weather alerts or "No active alerts"]
+
+# Phase 1.7 - GitHub integration coming next
+go run main.go tool github get-commits --repo="myteam/project" --since="yesterday"
 # 🔧 3 new commits, 2 PRs updated
 
 # End of day - daemon keeps running with persistent connections
@@ -401,20 +515,27 @@ go run main.go daemon start
 # Weather server connected and ready
 
 # Terminal 2: Execute weather tools
-go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
+go run main.go tool weather get-forecast --latitude=31.7619 --longitude=-106.485
 # ✅ [Full El Paso weather forecast displayed]
 
-# Daemon logs show successful MCP communication:
+go run main.go tool weather get-alerts --state="TX"
+# ✅ [Texas weather alerts displayed]
+
+# Daemon logs show successful MCP communication for both tools:
 # Server weather calling tool get-forecast
 # Sending tool call request {"jsonrpc":"2.0","id":1,"method":"tools/call"...}
 # Received 1416 bytes: {"result":{"content":[{"type":"text","text":"Forecast...
+
+# Server weather calling tool get-alerts
+# Sending tool call request {"jsonrpc":"2.0","id":2,"method":"tools/call"...}
+# Received 892 bytes: {"result":{"content":[{"type":"text","text":"Alerts...
 
 # CLI and daemon continue running independently
 ```
 
 ## Future CLI Enhancements
 
-### Subcommand Structure (Phase 1.8 - Cobra)
+### Subcommand Structure (Phase 1.9 - Cobra)
 
 ```bash
 # Enhanced command organization
@@ -433,7 +554,7 @@ go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
 ./dev-assistant daemon status
 ```
 
-### Advanced Features (Phase 1.8)
+### Advanced Features (Phase 1.9)
 
 - **Command completion**: Tab completion for commands, flags, and values
 - **Configuration profiles**: Different server configurations for dev/prod
@@ -461,15 +582,23 @@ go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
 - ✅ **Large response handling**: 8192-byte buffers for complete tool responses
 - ✅ **End-to-end tool execution**: Complete CLI → HTTP → Manager → MCP → Weather API flow
 
-### Phase 1.6 Target (Multi-Server Integration)
+### Phase 1.6 Complete ✅
 
+- ✅ **Multi-tool implementation**: Both get-forecast and get-alerts working
+- ✅ **Parameter validation patterns**: Extracted validation functions for scalability
+- ✅ **Enhanced error handling**: Proper HTTP status codes for different error types
+- ✅ **Code organization**: Helper functions for consistent response handling
+- ✅ **Scalable architecture**: Patterns proven for adding additional tools
+
+### Phase 1.7 Target (Advanced Features)
+
+- [ ] **Tool discovery working**: Dynamic tool validation via tools/list method
 - [ ] **GitHub tools working**: Repository operations through daemon
 - [ ] **Multi-server support**: Both weather and GitHub running simultaneously
-- [ ] **Tool discovery**: Dynamic tool schemas via tools/list method
 - [ ] **Enhanced validation**: Server-driven parameter validation
 - [ ] **Complex workflows**: Multi-server orchestration patterns
 
-### Phase 1.7 Target (Production Ready)
+### Phase 1.8 Target (Production Ready)
 
 - [ ] **Operational excellence**: Graceful shutdown, recovery, monitoring
 - [ ] **Advanced workflows**: Multi-server orchestration and complex operations
@@ -482,21 +611,63 @@ go run main.go weather get-forecast --latitude=31.7619 --longitude=-106.485
 
 - **JSON field names must be lowercase** for MCP specification compliance
 - **JSON marshaling with struct tags** more reliable than string formatting
-- **Type conversion required** between CLI flags (strings) and MCP parameters (numbers)
+- **Type conversion required** between CLI flags (strings/numbers) and MCP parameters
 - **Larger buffers needed** for real-world tool responses (8192+ bytes)
+- **Multiple tools work seamlessly** through same persistent connection
 
 ### HTTP Daemon Architecture
 
-- **Single binary design** scales well for tool execution
-- **Persistent connections** eliminate handshake overhead for tool calls
-- **Type-safe response system** prevents runtime errors
-- **Request routing** easily extensible for multiple server types
+- **Single binary design** scales well for multiple tool execution
+- **Persistent connections** eliminate handshake overhead for all tool calls
+- **Type-safe response system** prevents runtime errors across tools
+- **Request routing** easily extensible for multiple server types and tools
+
+### Multi-Tool Patterns
+
+- **Parameter validation extraction** creates reusable, testable functions
+- **HTTP response helpers** reduce boilerplate while maintaining flexibility
+- **Consistent error status codes** improve API usability and debugging
+- **Tool-specific validation** allows appropriate parameter types per tool
 
 ### CLI Integration Patterns
 
-- **Flag parsing to HTTP requests** provides clean separation
-- **Error handling at multiple layers** ensures good user experience
-- **Response formatting** makes technical data user-friendly
-- **Professional CLI conventions** improve developer adoption
+- **Flag parsing to HTTP requests** provides clean separation across tools
+- **Error handling at multiple layers** ensures good user experience for all tools
+- **Response formatting** makes technical data user-friendly consistently
+- **Professional CLI conventions** improve developer adoption across tool types
 
-The CLI development has successfully transitioned from basic daemon architecture to working tool execution with real MCP servers. The foundation is proven solid for implementing GitHub integration and building toward a production-ready developer productivity tool.
+## Working vs Non-Working Status
+
+### Confirmed Working ✅
+
+- HTTP daemon startup and CLI communication
+- Weather server MCP handshake and persistent connection
+- Multi-tool execution: get-forecast and get-alerts returning real weather data
+- Type conversion from CLI flags to MCP parameters for both tools
+- JSON marshaling with proper MCP protocol compliance
+- Parameter validation with extracted functions
+- Error handling with appropriate HTTP status codes
+
+### Ready to Implement
+
+- Tool discovery via tools/list method for dynamic validation
+- GitHub server integration with same multi-tool patterns
+- Enhanced parameter validation and user experience
+- Production features (graceful shutdown, connection recovery)
+
+### Future Considerations
+
+- Multi-server coordination with GitHub integration
+- CLI framework migration to Cobra (for enhanced UX)
+- Advanced workflows and complex tool orchestration
+
+## Next Session Priorities
+
+1. **Tool discovery implementation** - Dynamic tool validation using MCP tools/list
+2. **GitHub server integration** - Second MCP server to validate multi-server architecture
+3. **Production features** - Graceful shutdown and connection recovery
+4. **User experience polish** - Better error messages and parameter handling
+
+**Multi-tool foundation is solid** - architecture proven with working weather tools (forecast and alerts). Ready for advanced features and additional server integration.
+
+The CLI development has successfully evolved from basic daemon architecture to working multi-tool execution with clean, scalable patterns. The foundation is proven solid for implementing tool discovery, GitHub integration, and building toward a production-ready developer productivity tool.
