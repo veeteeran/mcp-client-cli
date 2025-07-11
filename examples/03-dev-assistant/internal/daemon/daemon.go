@@ -38,6 +38,65 @@ func NewForecastRequest(latitude, longitude float64) DaemonRequest {
 	}
 }
 
+func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, error) {
+	latitude, ok := req.Parameters["latitude"].(float64)
+	if !ok {
+		return manager.WeatherForecastParams{}, fmt.Errorf("latitude missing or invalid type")
+	}
+
+	longitude, ok := req.Parameters["longitude"].(float64)
+	if !ok {
+		return manager.WeatherForecastParams{}, fmt.Errorf("longitude missing or invalid type")
+	}
+
+	forecastParamsError := validation.ValidateGetForecastParams(latitude, longitude)
+	if forecastParamsError != nil {
+		return manager.WeatherForecastParams{}, forecastParamsError
+	}
+
+	return manager.WeatherForecastParams{
+		Latitude:  latitude,
+		Longitude: longitude,
+	}, nil
+}
+
+func NewWeatherAlertRequest(state string) DaemonRequest {
+	return DaemonRequest{
+		Command: "tool",
+		Name:    "weather",
+		Tool:    "get-alerts",
+		Parameters: map[string]interface{}{
+			"state": state,
+		},
+	}
+}
+
+func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, error) {
+	state, ok := req.Parameters["state"].(string)
+	if !ok {
+		return manager.WeatherAlertParams{}, fmt.Errorf("state missing or invalid type")
+	}
+
+	return manager.WeatherAlertParams{
+		State: state,
+	}, nil
+}
+
+func (d *Daemon) sendToolError(w http.ResponseWriter, err error, statusCode int) {
+	res := response.ToolResponse{
+		BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
+	}
+	response.SendJSONResponse(w, res, statusCode)
+}
+
+func (d *Daemon) sendToolSuccess(w http.ResponseWriter, result manager.ToolResult) {
+	res := response.ToolResponse{
+		BaseResponse: response.BaseResponse{Success: true},
+		Result:       result,
+	}
+	response.SendJSONResponse(w, res, http.StatusOK)
+}
+
 func NewDaemon(m *manager.Manager) *Daemon {
 	return &Daemon{
 		manager: m,
@@ -45,17 +104,6 @@ func NewDaemon(m *manager.Manager) *Daemon {
 }
 
 func (d *Daemon) handleStart(w http.ResponseWriter, req DaemonRequest) {
-	if req.Name == "" {
-		res := response.StartResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   "name of the project flag is missing",
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
 	err := d.manager.StartProject(req.Name)
 	if err != nil {
 		res := response.StartResponse{
@@ -73,17 +121,6 @@ func (d *Daemon) handleStart(w http.ResponseWriter, req DaemonRequest) {
 }
 
 func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
-	if req.Name == "" {
-		res := response.StopResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   "name of the project flag is missing",
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
 	err := d.manager.StopProject(req.Name)
 
 	if err != nil {
@@ -101,7 +138,7 @@ func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
 	response.SendJSONResponse(w, res, http.StatusOK)
 }
 
-func (d Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
+func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 	if req.Tool == "" {
 		res := response.ToolResponse{
 			BaseResponse: response.BaseResponse{
@@ -114,59 +151,40 @@ func (d Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 	}
 	serverName := req.Name
 
-	latitude, ok := req.Parameters["latitude"].(float64)
-	if !ok {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   "latitude missing or invalid type",
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
-	longitude, ok := req.Parameters["longitude"].(float64)
-	if !ok {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   "longitude missing or invalid type",
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
-	forecastParamsError := validation.ValidateGetForecastParams(latitude, longitude)
-	if forecastParamsError != nil {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{Success: false, Error: forecastParamsError.Error()},
+	switch req.Tool {
+	case "get-forecast":
+		params, forecastRequestError := validateForecastParams(req)
+		if forecastRequestError != nil {
+			d.sendToolError(w, forecastRequestError, http.StatusBadRequest)
+			return
 		}
 
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
-
-	params := manager.WeatherForecastParams{
-		Latitude:  latitude,
-		Longitude: longitude,
-	}
-	toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
-	if toolCallError != nil {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{Success: false, Error: toolCallError.Error()},
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		if toolCallError != nil {
+			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
+			return
 		}
 
-		response.SendJSONResponse(w, res, http.StatusInternalServerError)
+		d.sendToolSuccess(w, toolResult)
 		return
-	}
+	case "get-alerts":
+		params, validateError := validateWeatherAlertParams(req)
+		if validateError != nil {
+			d.sendToolError(w, validateError, http.StatusBadRequest)
+			return
+		}
 
-	res := response.ToolResponse{
-		BaseResponse: response.BaseResponse{Success: true},
-		Result:       toolResult,
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		if toolCallError != nil {
+			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
+			return
+		}
+
+		d.sendToolSuccess(w, toolResult)
+		return
+	default:
+		d.sendToolError(w, fmt.Errorf("tool %s is not configured", req.Tool), http.StatusBadRequest)
 	}
-	response.SendJSONResponse(w, res, http.StatusOK)
 }
 
 func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
@@ -181,6 +199,15 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		res := response.BaseResponse{
 			Success: false,
 			Error:   decodeError.Error(),
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+
+	if req.Name == "" {
+		res := response.BaseResponse{
+			Success: false,
+			Error:   "name of the server is missing",
 		}
 		response.SendJSONResponse(w, res, http.StatusBadRequest)
 		return

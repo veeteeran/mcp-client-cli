@@ -80,6 +80,33 @@ func handleWeatherTools() {
 			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
 		}
 		return
+	case "get-alerts":
+		alertsFlag := flag.NewFlagSet("get-alerts", flag.ContinueOnError)
+
+		state := alertsFlag.String("state", "", "two letter state abbreviation")
+		parseFlagError := alertsFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewWeatherAlertRequest(*state)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
 	default:
 		fmt.Printf("tool %s not configured for weather server", tool)
 		// TODO: when tool/list implemented give what tools are available

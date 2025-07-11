@@ -161,6 +161,16 @@ func (w WeatherForecastParams) ToMap() map[string]interface{} {
 	}
 }
 
+type WeatherAlertParams struct {
+	State string
+}
+
+func (w WeatherAlertParams) ToMap() map[string]interface{} {
+	return map[string]interface{}{
+		"state": w.State,
+	}
+}
+
 type MCPToolParams struct {
 	Name      string                 `json:"name"`
 	Arguments map[string]interface{} `json:"arguments"`
