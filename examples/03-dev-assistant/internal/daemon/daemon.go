@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
+	"github.com/viet/mcp-client-cli/internal/config"
 	"github.com/viet/mcp-client-cli/internal/manager"
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
@@ -201,13 +202,35 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func StartDaemon(m *manager.Manager) {
-	if os.Args[2] != "start" && os.Args[2] != "stop" {
-		log.Fatalf("Daemon command %s not implemented", os.Args[2])
-	}
-
+func startDaemon(m *manager.Manager) {
 	daemon := NewDaemon(m)
 	http.HandleFunc("/", daemon.handleRequest)
 	log.Printf("Starting daemon on port :8080...")
 	log.Fatal(http.ListenAndServe(":8080", nil))
+}
+
+func HandleDaemon(configPath string) error {
+	if len(os.Args) < 3 {
+		fmt.Println("No command given to daemon")
+		fmt.Println("Usage: dev-assistant daemon <command>")
+		return nil
+	}
+
+	command := os.Args[2]
+
+	switch command {
+	case "start":
+		fileData, fileError := config.LoadConfig(configPath)
+		if fileError != nil {
+			return fmt.Errorf("failed to load config: %v", fileError)
+		}
+
+		logger := log.New(os.Stdout, "DEV_ASSISTANT: ", log.LstdFlags)
+		manager := manager.NewManager(&fileData, config.SaveConfig, logger)
+		startDaemon(manager)
+	default:
+		fmt.Printf("daemon command %s not implemented\n", command)
+	}
+
+	return nil
 }

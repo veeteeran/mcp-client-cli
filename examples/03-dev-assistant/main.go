@@ -6,8 +6,6 @@ import (
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/cli"
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/daemon"
-	"github.com/viet/mcp-client-cli/internal/config"
-	"github.com/viet/mcp-client-cli/internal/manager"
 )
 
 func main() {
@@ -18,21 +16,9 @@ func main() {
 	command := os.Args[1]
 
 	if command == "daemon" {
-		if len(os.Args) < 3 {
-			log.Println("No command given to daemon")
-			log.Println("Usage: dev-assistant daemon <command>")
-			return
+		if daemonError := daemon.HandleDaemon("config.yaml"); daemonError != nil {
+			log.Fatalf("Daemon failed: %v", daemonError.Error())
 		}
-
-		fileData, fileError := config.LoadConfig("config.yaml")
-		if fileError != nil {
-			log.Fatalf("Failed to load config: %v", fileError)
-		}
-
-		logger := log.New(os.Stdout, "DEV_ASSISTANT: ", log.LstdFlags)
-		manager := manager.NewManager(&fileData, config.SaveConfig, logger)
-
-		daemon.StartDaemon(manager)
 	} else {
 		cli.HandleClient()
 	}
