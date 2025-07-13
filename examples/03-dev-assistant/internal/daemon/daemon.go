@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/config"
@@ -138,6 +139,45 @@ func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
 	response.SendJSONResponse(w, res, http.StatusOK)
 }
 
+func (d *Daemon) handleProjectStatus(w http.ResponseWriter) {
+	status := d.manager.GetProjectStatus()
+
+	res := response.StatusResponse{
+		BaseResponse: response.BaseResponse{Success: true},
+		Projects:     status,
+	}
+	response.SendJSONResponse(w, res, http.StatusOK)
+}
+
+func (d *Daemon) handleHealthCheck(w http.ResponseWriter, req DaemonRequest) {
+	timeoutStr, ok := req.Parameters["timeout"].(string)
+	if !ok {
+		res := response.HealthResponse{
+			BaseResponse: response.BaseResponse{Success: false, Error: "timeout missing"},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+
+	timeout, err := time.ParseDuration(timeoutStr)
+	if err != nil {
+		res := response.HealthResponse{
+			BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
+		}
+		response.SendJSONResponse(w, res, http.StatusInternalServerError)
+		return
+	}
+
+	results := d.manager.CheckHealth(timeout)
+
+	res := response.HealthResponse{
+		BaseResponse: response.BaseResponse{Success: true},
+		Results:      results,
+	}
+	response.SendJSONResponse(w, res, http.StatusOK)
+
+}
+
 func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 	if req.Tool == "" {
 		res := response.ToolResponse{
@@ -187,6 +227,10 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 	}
 }
 
+func requiresName(command string) bool {
+	return command != "status" && command != "health"
+}
+
 func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 	// Only accept POST requests
 	if r.Method != http.MethodPost {
@@ -204,7 +248,7 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Name == "" {
+	if req.Name == "" && requiresName(req.Command) {
 		res := response.BaseResponse{
 			Success: false,
 			Error:   "name of the server is missing",
@@ -218,6 +262,10 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		d.handleStart(w, req)
 	case "stop":
 		d.handleStop(w, req)
+	case "status":
+		d.handleProjectStatus(w)
+	case "health":
+		d.handleHealthCheck(w, req)
 	case "tool":
 		d.handleToolCall(w, req)
 	default:

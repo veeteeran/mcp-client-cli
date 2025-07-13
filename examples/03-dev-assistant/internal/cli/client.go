@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/daemon"
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
+	"github.com/viet/mcp-client-cli/internal/manager"
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
@@ -113,6 +116,50 @@ func handleWeatherTools() {
 	}
 }
 
+func handleStatus(projectStatuses []manager.ProjectStatus) {
+	responsive := 0
+	unresponsive := 0
+	stopped := 0
+
+	for _, status := range projectStatuses {
+		switch status.Status {
+		case manager.StatusResponsive:
+			fmt.Printf("✅ %s: responsive\n", status.ProjectName)
+			responsive++
+		case manager.StatusUnresponsive:
+			fmt.Printf("❌ %s: unresponsive\n", status.ProjectName)
+			if status.Error != nil {
+				fmt.Printf("\terror: %s\n", status.Error.Error())
+			}
+			unresponsive++
+		case manager.StatusStopped:
+			fmt.Printf("⏹️  %s: stopped\n", status.ProjectName)
+			stopped++
+		}
+		fmt.Println()
+	}
+
+	fmt.Printf("Summary: %d responsive, %d stopped, %d unresponsive\n",
+		responsive, stopped, unresponsive)
+}
+
+func handleHealthResults(healthResults []manager.HealthResult) {
+	healthyCount := 0
+
+	for _, result := range healthResults {
+		if result.IsHealthy {
+			fmt.Printf("✅ %s: healthy\n", result.ProjectName)
+			healthyCount++
+		} else {
+			fmt.Printf("❌ %s: unhealthy\n", result.ProjectName)
+			fmt.Printf("\treason: %s\n", result.Reason)
+		}
+		fmt.Printf("\tchecked: %s\n\n", strings.Join(result.Checked, ", "))
+	}
+
+	fmt.Printf("Summary: %d/%d projects healthy\n", healthyCount, len(healthResults))
+}
+
 func HandleClient() {
 	if len(os.Args) < 2 {
 		fmt.Println("No command given to dev-assistant")
@@ -178,6 +225,53 @@ func HandleClient() {
 		} else {
 			fmt.Printf("❌ Error: %s\n", stopResponse.Error)
 		}
+	case "status":
+		request := daemon.DaemonRequest{
+			Command: "status",
+		}
+
+		var statusResponse response.StatusResponse
+		postRequestError := sendPostRequest(request, &statusResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if statusResponse.Success {
+			handleStatus(statusResponse.Projects)
+		} else {
+			fmt.Printf("❌ Error: %s\n", statusResponse.Error)
+		}
+	case "health":
+		checkHealthFlag := flag.NewFlagSet("health", flag.ContinueOnError)
+
+		timeout := checkHealthFlag.Duration("timeout", 20*time.Second, "Optional timeout for server health check")
+
+		parseFlagError := checkHealthFlag.Parse(os.Args[2:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+		request := daemon.DaemonRequest{
+			Command: "health",
+			Parameters: map[string]interface{}{
+				"timeout": timeout.String(),
+			},
+		}
+
+		var healthResponse response.HealthResponse
+		postRequestError := sendPostRequest(request, &healthResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if healthResponse.Success {
+			handleHealthResults(healthResponse.Results)
+		} else {
+			fmt.Printf("❌ Error: %s\n", healthResponse.Error)
+		}
+
 	case "tool":
 		serverName := os.Args[2]
 		switch serverName {
