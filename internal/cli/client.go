@@ -197,8 +197,36 @@ func handleGitHubTools() {
 			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
 		}
 		return
+	case "get-recent-commits":
+		repoFlag := flag.NewFlagSet("get-recent-commits", flag.ContinueOnError)
+
+		repo := repoFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+
+		parseFlagError := repoFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewRecentCommitsRequest(*repo)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
 	default:
-		fmt.Printf("tool %s not configured for weather server", tool)
+		fmt.Printf("tool %s not configured for github server", tool)
 
 	}
 }

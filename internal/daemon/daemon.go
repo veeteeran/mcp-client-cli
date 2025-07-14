@@ -111,6 +111,17 @@ func NewRepoInfoRequest(repo string) DaemonRequest {
 	}
 }
 
+func NewRecentCommitsRequest(repo string) DaemonRequest {
+	return DaemonRequest{
+		Command: "tool",
+		Name:    "github",
+		Tool:    "get-recent-commits",
+		Parameters: map[string]interface{}{
+			"repo": repo,
+		},
+	}
+}
+
 func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, error) {
 	state, ok := req.Parameters["state"].(string)
 	if !ok {
@@ -261,6 +272,21 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 
 	switch req.Tool {
 	case "get-repo-info":
+		params, repoRequestError := validateRepoParams(req)
+		if repoRequestError != nil {
+			d.sendToolError(w, repoRequestError, http.StatusBadRequest)
+			return
+		}
+
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		if toolCallError != nil {
+			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
+			return
+		}
+
+		d.sendToolSuccess(w, toolResult)
+		return
+	case "get-recent-commits":
 		params, repoRequestError := validateRepoParams(req)
 		if repoRequestError != nil {
 			d.sendToolError(w, repoRequestError, http.StatusBadRequest)
