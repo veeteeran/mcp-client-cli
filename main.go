@@ -1,14 +1,25 @@
 package main
 
 import (
-	"fmt"
+	"log"
 	"os"
 
-	"github.com/mattn/go-isatty"
-	"gopkg.in/yaml.v3"
+	"github.com/viet/mcp-client-cli/internal/cli"
+	"github.com/viet/mcp-client-cli/internal/daemon"
 )
 
 func main() {
-	fmt.Println("YAML available:", yaml.Marshal != nil)
-	fmt.Println("Terminal detected:", isatty.IsTerminal(os.Stdout.Fd()))
+	if len(os.Args) < 2 {
+		log.Println("No command given to dev-assistant")
+		return
+	}
+	command := os.Args[1]
+
+	if command == "daemon" {
+		if daemonError := daemon.HandleDaemon("config.yaml"); daemonError != nil {
+			log.Fatalf("Daemon failed: %v", daemonError.Error())
+		}
+	} else {
+		cli.HandleClient()
+	}
 }
