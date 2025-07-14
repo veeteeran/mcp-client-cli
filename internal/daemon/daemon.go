@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/viet/mcp-client-cli/internal/config"
@@ -61,6 +62,33 @@ func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, e
 	}, nil
 }
 
+func validateRepoParams(req DaemonRequest) (manager.GitHubRepoParams, error) {
+	repo, ok := req.Parameters["repo"].(string)
+	if !ok {
+		return manager.GitHubRepoParams{}, fmt.Errorf("repo missing or invalid type")
+	}
+
+	// Check for exactly one forward slash
+	if strings.Count(repo, "/") != 1 {
+		return manager.GitHubRepoParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
+	}
+
+	// Check both parts are non-empty
+	parts := strings.Split(repo, "/")
+	if parts[0] == "" || parts[1] == "" {
+		return manager.GitHubRepoParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
+	}
+
+	// Check for whitespace (spaces/tabs)
+	if strings.Contains(repo, " ") || strings.Contains(repo, "\t") {
+		return manager.GitHubRepoParams{}, fmt.Errorf("repo cannot contain spaces")
+	}
+
+	return manager.GitHubRepoParams{
+		Repo: repo,
+	}, nil
+}
+
 func NewWeatherAlertRequest(state string) DaemonRequest {
 	return DaemonRequest{
 		Command: "tool",
@@ -68,6 +96,17 @@ func NewWeatherAlertRequest(state string) DaemonRequest {
 		Tool:    "get-alerts",
 		Parameters: map[string]interface{}{
 			"state": state,
+		},
+	}
+}
+
+func NewRepoInfoRequest(repo string) DaemonRequest {
+	return DaemonRequest{
+		Command: "tool",
+		Name:    "github",
+		Tool:    "get-repo-info",
+		Parameters: map[string]interface{}{
+			"repo": repo,
 		},
 	}
 }
@@ -178,17 +217,7 @@ func (d *Daemon) handleHealthCheck(w http.ResponseWriter, req DaemonRequest) {
 
 }
 
-func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
-	if req.Tool == "" {
-		res := response.ToolResponse{
-			BaseResponse: response.BaseResponse{
-				Success: false,
-				Error:   "name of the tool is missing",
-			},
-		}
-		response.SendJSONResponse(w, res, http.StatusBadRequest)
-		return
-	}
+func (d *Daemon) handleWeatherToolCall(w http.ResponseWriter, req DaemonRequest) {
 	serverName := req.Name
 
 	switch req.Tool {
@@ -221,6 +250,55 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 		}
 
 		d.sendToolSuccess(w, toolResult)
+		return
+	default:
+		d.sendToolError(w, fmt.Errorf("tool %s is not configured for weather server", req.Tool), http.StatusBadRequest)
+	}
+}
+
+func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) {
+	serverName := req.Name
+
+	switch req.Tool {
+	case "get-repo-info":
+		params, repoRequestError := validateRepoParams(req)
+		if repoRequestError != nil {
+			d.sendToolError(w, repoRequestError, http.StatusBadRequest)
+			return
+		}
+
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		if toolCallError != nil {
+			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
+			return
+		}
+
+		d.sendToolSuccess(w, toolResult)
+		return
+	default:
+		d.sendToolError(w, fmt.Errorf("tool %s is not configured for github server", req.Tool), http.StatusBadRequest)
+	}
+}
+
+func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
+	if req.Tool == "" {
+		res := response.ToolResponse{
+			BaseResponse: response.BaseResponse{
+				Success: false,
+				Error:   "name of the tool is missing",
+			},
+		}
+		response.SendJSONResponse(w, res, http.StatusBadRequest)
+		return
+	}
+	serverName := req.Name
+
+	switch serverName {
+	case "weather":
+		d.handleWeatherToolCall(w, req)
+		return
+	case "github":
+		d.handleGitHubToolCall(w, req)
 		return
 	default:
 		d.sendToolError(w, fmt.Errorf("tool %s is not configured", req.Tool), http.StatusBadRequest)

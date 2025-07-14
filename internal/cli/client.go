@@ -112,7 +112,6 @@ func handleWeatherTools() {
 		return
 	default:
 		fmt.Printf("tool %s not configured for weather server", tool)
-		// TODO: when tool/list implemented give what tools are available
 	}
 }
 
@@ -158,6 +157,50 @@ func handleHealthResults(healthResults []manager.HealthResult) {
 	}
 
 	fmt.Printf("Summary: %d/%d projects healthy\n", healthyCount, len(healthResults))
+}
+
+func handleGitHubTools() {
+	if len(os.Args) < 4 {
+		fmt.Println("No tool call given to dev-assistant")
+		fmt.Println("Usage: dev-assistant <commmand> [server] [tool] [parameters]")
+		return
+	}
+
+	tool := os.Args[3]
+
+	switch tool {
+	case "get-repo-info":
+		repoFlag := flag.NewFlagSet("get-repo-info", flag.ContinueOnError)
+
+		repo := repoFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+
+		parseFlagError := repoFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewRepoInfoRequest(*repo)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
+	default:
+		fmt.Printf("tool %s not configured for weather server", tool)
+
+	}
 }
 
 func HandleClient() {
@@ -277,6 +320,8 @@ func HandleClient() {
 		switch serverName {
 		case "weather":
 			handleWeatherTools()
+		case "github":
+			handleGitHubTools()
 		default:
 			fmt.Printf("server %s not configured\n", serverName)
 		}

@@ -171,6 +171,16 @@ func (w WeatherAlertParams) ToMap() map[string]interface{} {
 	}
 }
 
+type GitHubRepoParams struct {
+	Repo string
+}
+
+func (w GitHubRepoParams) ToMap() map[string]interface{} {
+	return map[string]interface{}{
+		"repo": w.Repo,
+	}
+}
+
 type MCPToolParams struct {
 	Name      string                 `json:"name"`
 	Arguments map[string]interface{} `json:"arguments"`
