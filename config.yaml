@@ -13,6 +13,6 @@ projects:
   - name: "github"
     path: "/workspaces/github-mcp-server"
     type: "mcp-server"
-    command: "node build/index.js"
+    command: "node dist/index.js"
     mode: "stdio"
     description: "GitHub MCP server"
