@@ -28,18 +28,6 @@ type DaemonRequest struct {
 	Parameters map[string]interface{} `json:"params,omitempty"`
 }
 
-func NewForecastRequest(latitude, longitude float64) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "weather",
-		Tool:    "get-forecast",
-		Parameters: map[string]interface{}{
-			"latitude":  latitude,
-			"longitude": longitude,
-		},
-	}
-}
-
 func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, error) {
 	latitude, ok := req.Parameters["latitude"].(float64)
 	if !ok {
@@ -62,26 +50,34 @@ func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, e
 	}, nil
 }
 
+func validateRepoFormat(repo string) error {
+	// Check for exactly one forward slash
+	if strings.Count(repo, "/") != 1 {
+		return fmt.Errorf("repo must be in format 'owner/repo'")
+	}
+
+	// Check both parts are non-empty
+	parts := strings.Split(repo, "/")
+	if parts[0] == "" || parts[1] == "" {
+		return fmt.Errorf("repo must be in format 'owner/repo'")
+	}
+
+	// Check for whitespace (spaces/tabs)
+	if strings.Contains(repo, " ") || strings.Contains(repo, "\t") {
+		return fmt.Errorf("repo cannot contain spaces")
+	}
+
+	return nil
+}
+
 func validateRepoParams(req DaemonRequest) (manager.GitHubRepoParams, error) {
 	repo, ok := req.Parameters["repo"].(string)
 	if !ok {
 		return manager.GitHubRepoParams{}, fmt.Errorf("repo missing or invalid type")
 	}
 
-	// Check for exactly one forward slash
-	if strings.Count(repo, "/") != 1 {
-		return manager.GitHubRepoParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
-	}
-
-	// Check both parts are non-empty
-	parts := strings.Split(repo, "/")
-	if parts[0] == "" || parts[1] == "" {
-		return manager.GitHubRepoParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
-	}
-
-	// Check for whitespace (spaces/tabs)
-	if strings.Contains(repo, " ") || strings.Contains(repo, "\t") {
-		return manager.GitHubRepoParams{}, fmt.Errorf("repo cannot contain spaces")
+	if err := validateRepoFormat(repo); err != nil {
+		return manager.GitHubRepoParams{}, err
 	}
 
 	return manager.GitHubRepoParams{
@@ -89,82 +85,68 @@ func validateRepoParams(req DaemonRequest) (manager.GitHubRepoParams, error) {
 	}, nil
 }
 
-func NewWeatherAlertRequest(state string) DaemonRequest {
+func newToolRequestBase(serverName, toolName string) DaemonRequest {
 	return DaemonRequest{
-		Command: "tool",
-		Name:    "weather",
-		Tool:    "get-alerts",
-		Parameters: map[string]interface{}{
-			"state": state,
-		},
+		Command:    "tool",
+		Name:       serverName,
+		Tool:       toolName,
+		Parameters: make(map[string]interface{}),
 	}
+}
+
+func NewForecastRequest(latitude, longitude float64) DaemonRequest {
+	req := newToolRequestBase("weather", "get-forecast")
+	req.Parameters["latitude"] = latitude
+	req.Parameters["longitude"] = longitude
+	return req
+}
+
+func NewWeatherAlertRequest(state string) DaemonRequest {
+	req := newToolRequestBase("weather", "get-alerts")
+	req.Parameters["state"] = state
+	return req
 }
 
 func NewRepoInfoRequest(repo string) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "github",
-		Tool:    "get-repo-info",
-		Parameters: map[string]interface{}{
-			"repo": repo,
-		},
-	}
+	req := newToolRequestBase("github", "get-repo-info")
+	req.Parameters["repo"] = repo
+	return req
 }
 
 func NewRecentCommitsRequest(repo string) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "github",
-		Tool:    "get-recent-commits",
-		Parameters: map[string]interface{}{
-			"repo": repo,
-		},
-	}
+	req := newToolRequestBase("github", "get-recent-commits")
+	req.Parameters["repo"] = repo
+	return req
 }
 
 func NewSearchCodeRequest(query, repo, language, path string, limit int) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "github",
-		Tool:    "search-code",
-		Parameters: map[string]interface{}{
-			"query":    query,
-			"repo":     repo,
-			"language": language,
-			"path":     path,
-			"limit":    limit,
-		},
-	}
+	req := newToolRequestBase("github", "search-code")
+	req.Parameters["query"] = query
+	req.Parameters["repo"] = repo
+	req.Parameters["language"] = language
+	req.Parameters["path"] = path
+	req.Parameters["limit"] = limit
+	return req
 }
 
 func NewPRRequest(repo, state, sort, direction string, limit int) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "github",
-		Tool:    "get-pull-requests",
-		Parameters: map[string]interface{}{
-			"repo":      repo,
-			"state":     state,
-			"limit":     limit,
-			"sort":      sort,
-			"direction": direction,
-		},
-	}
+	req := newToolRequestBase("github", "get-pull-requests")
+	req.Parameters["repo"] = repo
+	req.Parameters["state"] = state
+	req.Parameters["sort"] = sort
+	req.Parameters["direction"] = direction
+	req.Parameters["limit"] = limit
+	return req
 }
 
 func NewRepoIssuesRequest(repo, state, sort, direction string, limit int) DaemonRequest {
-	return DaemonRequest{
-		Command: "tool",
-		Name:    "github",
-		Tool:    "list-issues",
-		Parameters: map[string]interface{}{
-			"repo":      repo,
-			"state":     state,
-			"limit":     limit,
-			"sort":      sort,
-			"direction": direction,
-		},
-	}
+	req := newToolRequestBase("github", "list-issues")
+	req.Parameters["repo"] = repo
+	req.Parameters["state"] = state
+	req.Parameters["sort"] = sort
+	req.Parameters["direction"] = direction
+	req.Parameters["limit"] = limit
+	return req
 }
 
 func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, error) {
@@ -189,14 +171,11 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	if repoValue, exists := req.Parameters["repo"]; exists {
 		if repoStr, ok := repoValue.(string); ok {
 			repo = repoStr
+			if err := validateRepoFormat(repo); err != nil {
+				return manager.SearchCodeParams{}, err
+			}
 		} else {
 			return manager.SearchCodeParams{}, fmt.Errorf("repo parameter invalid type")
-		}
-	}
-
-	if repo != "" {
-		if _, err := validateRepoParams(req); err != nil {
-			return manager.SearchCodeParams{}, err
 		}
 	}
 
@@ -236,26 +215,14 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	}, nil
 }
 
-func validatePullRequestParams(req DaemonRequest) (manager.GitHubPullRequestParams, error) {
+func validateGitHubListParams(req DaemonRequest) (map[string]interface{}, error) {
 	repo, ok := req.Parameters["repo"].(string)
 	if !ok {
-		return manager.GitHubPullRequestParams{}, fmt.Errorf("repo missing or invalid type")
+		return nil, fmt.Errorf("repo missing or invalid type")
 	}
 
-	// Check for exactly one forward slash
-	if strings.Count(repo, "/") != 1 {
-		return manager.GitHubPullRequestParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
-	}
-
-	// Check both parts are non-empty
-	parts := strings.Split(repo, "/")
-	if parts[0] == "" || parts[1] == "" {
-		return manager.GitHubPullRequestParams{}, fmt.Errorf("repo must be in format 'owner/repo'")
-	}
-
-	// Check for whitespace (spaces/tabs)
-	if strings.Contains(repo, " ") || strings.Contains(repo, "\t") {
-		return manager.GitHubPullRequestParams{}, fmt.Errorf("repo cannot contain spaces")
+	if err := validateRepoFormat(repo); err != nil {
+		return nil, err
 	}
 
 	var state string
@@ -263,7 +230,7 @@ func validatePullRequestParams(req DaemonRequest) (manager.GitHubPullRequestPara
 		if stateStr, ok := stateValue.(string); ok {
 			state = stateStr
 		} else {
-			return manager.GitHubPullRequestParams{}, fmt.Errorf("state parameter invalid type")
+			return nil, fmt.Errorf("state parameter invalid type")
 		}
 	}
 
@@ -272,7 +239,7 @@ func validatePullRequestParams(req DaemonRequest) (manager.GitHubPullRequestPara
 		if sortStr, ok := sortValue.(string); ok {
 			sort = sortStr
 		} else {
-			return manager.GitHubPullRequestParams{}, fmt.Errorf("sort parameter invalid type")
+			return nil, fmt.Errorf("sort parameter invalid type")
 		}
 	}
 
@@ -281,7 +248,7 @@ func validatePullRequestParams(req DaemonRequest) (manager.GitHubPullRequestPara
 		if directionStr, ok := directionValue.(string); ok {
 			direction = directionStr
 		} else {
-			return manager.GitHubPullRequestParams{}, fmt.Errorf("direction parameter invalid type")
+			return nil, fmt.Errorf("direction parameter invalid type")
 		}
 	}
 
@@ -290,16 +257,16 @@ func validatePullRequestParams(req DaemonRequest) (manager.GitHubPullRequestPara
 		if limitInt, ok := limitValue.(float64); ok { // JSON numbers come as float64
 			limit = int(limitInt)
 		} else {
-			return manager.GitHubPullRequestParams{}, fmt.Errorf("limit parameter invalid type")
+			return nil, fmt.Errorf("limit parameter invalid type")
 		}
 	}
 
-	return manager.GitHubPullRequestParams{
-		Repo:      repo,
-		State:     state,
-		Sort:      sort,
-		Direction: direction,
-		Limit:     limit,
+	return map[string]interface{}{
+		"repo":      repo,
+		"state":     state,
+		"sort":      sort,
+		"direction": direction,
+		"limit":     limit,
 	}, nil
 }
 
@@ -442,13 +409,20 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 
 	switch req.Tool {
 	case "get-pull-requests":
-		params, pullRequestError := validatePullRequestParams(req)
+		params, pullRequestError := validateGitHubListParams(req)
 		if pullRequestError != nil {
 			d.sendToolError(w, pullRequestError, http.StatusBadRequest)
 			return
 		}
 
-		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		prParams := manager.GitHubPullRequestParams{
+			Repo:      params["repo"].(string),
+			State:     params["state"].(string),
+			Sort:      params["sort"].(string),
+			Direction: params["direction"].(string),
+			Limit:     params["limit"].(int),
+		}
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, prParams)
 		if toolCallError != nil {
 			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
 			return
@@ -487,13 +461,21 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "list-issues":
-		params, pullRequestError := validatePullRequestParams(req)
+		params, pullRequestError := validateGitHubListParams(req)
 		if pullRequestError != nil {
 			d.sendToolError(w, pullRequestError, http.StatusBadRequest)
 			return
 		}
 
-		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		repoIssuesParams := manager.GitHubRepoIssuesParams{
+			Repo:      params["repo"].(string),
+			State:     params["state"].(string),
+			Sort:      params["sort"].(string),
+			Direction: params["direction"].(string),
+			Limit:     params["limit"].(int),
+		}
+
+		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, repoIssuesParams)
 		if toolCallError != nil {
 			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
 			return
