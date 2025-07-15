@@ -1,9 +1,11 @@
 package manager
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"syscall"
 	"time"
@@ -175,10 +177,97 @@ type GitHubRepoParams struct {
 	Repo string
 }
 
-func (w GitHubRepoParams) ToMap() map[string]interface{} {
+func (g GitHubRepoParams) ToMap() map[string]interface{} {
 	return map[string]interface{}{
-		"repo": w.Repo,
+		"repo": g.Repo,
 	}
+}
+
+type SearchCodeParams struct {
+	Query    string `json:"query"`
+	Repo     string `json:"repo,omitempty"`
+	Language string `json:"language,omitempty"`
+	Path     string `json:"path,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+}
+
+func (s SearchCodeParams) ToMap() map[string]interface{} {
+	result := map[string]interface{}{
+		"query": s.Query,
+	}
+
+	if s.Repo != "" {
+		result["repo"] = s.Repo
+	}
+	if s.Language != "" {
+		result["language"] = s.Language
+	}
+	if s.Path != "" {
+		result["path"] = s.Path
+	}
+	if s.Limit != 0 {
+		result["limit"] = s.Limit
+	}
+
+	return result
+}
+
+type GitHubPullRequestParams struct {
+	Repo      string
+	State     string `json:"state,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Sort      string `json:"sort,omitempty"`
+	Direction string `json:"direction,omitempty"`
+}
+
+func (g GitHubPullRequestParams) ToMap() map[string]interface{} {
+	result := map[string]interface{}{
+		"repo": g.Repo,
+	}
+
+	if g.State != "" {
+		result["state"] = g.State
+	}
+	if g.Limit != 0 {
+		result["limit"] = g.Limit
+	}
+	if g.Sort != "" {
+		result["sort"] = g.Sort
+	}
+	if g.Direction != "" {
+		result["direction"] = g.Direction
+	}
+
+	return result
+}
+
+type GitHubRepoIssuesParams struct {
+	Repo      string
+	State     string `json:"state,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Sort      string `json:"sort,omitempty"`
+	Direction string `json:"direction,omitempty"`
+}
+
+func (g GitHubRepoIssuesParams) ToMap() map[string]interface{} {
+	result := map[string]interface{}{
+		"repo": g.Repo,
+	}
+
+	if g.State != "" {
+		result["state"] = g.State
+	}
+	if g.Limit != 0 {
+		result["limit"] = g.Limit
+	}
+	if g.Sort != "" {
+		result["sort"] = g.Sort
+	}
+	if g.Direction != "" {
+		result["direction"] = g.Direction
+	}
+
+	return result
 }
 
 type MCPToolParams struct {
@@ -218,6 +307,24 @@ func getMCPToolRequest(toolName string, params ToolParameter) MCPToolRequest {
 	}
 }
 
+// Handles responses larger than any fixed buffer size
+func readJSONResponse(reader io.Reader) ([]byte, error) {
+	scanner := bufio.NewScanner(reader)
+
+	buf := make([]byte, 0, 32*1024)
+	scanner.Buffer(buf, 512*1024)
+
+	if scanner.Scan() {
+		return scanner.Bytes(), nil
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+
+	return nil, fmt.Errorf("no data received")
+}
+
 func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (ToolResult, error) {
 	connection, exists := m.runningProjects[serverName]
 	if !exists {
@@ -242,24 +349,18 @@ func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (T
 	}
 
 	m.logger.Printf("MCP tool request sent successfully\n")
-
-	// Log what we're trying to read
 	m.logger.Printf("Waiting for %s server response...\n", serverName)
 
-	// parse server response for errors
-	mcpToolReadBuffer := make([]byte, 8192)
-	n, stdoutReadError := connection.Stdout.Read(mcpToolReadBuffer)
-	if stdoutReadError != nil {
-		m.logger.Printf("Failed to read response: %v (read %d bytes)\n", stdoutReadError, n)
-		if n > 0 {
-			m.logger.Printf("Partial response received: %s\n", string(mcpToolReadBuffer[:n]))
-		}
-		return ToolResult{}, stdoutReadError
+	responseBytes, readError := readJSONResponse(connection.Stdout)
+	if readError != nil {
+		m.logger.Printf("Failed to read response: %v\n", readError)
+		return ToolResult{}, readError
 	}
-	m.logger.Printf("Received %d bytes: %s\n", n, string(mcpToolReadBuffer[:n]))
+
+	m.logger.Printf("Received %d bytes: %s\n", len(responseBytes), string(responseBytes))
 
 	var mcpToolResponse MCPToolResponse
-	unmarshalError := json.Unmarshal(mcpToolReadBuffer[:n], &mcpToolResponse)
+	unmarshalError := json.Unmarshal(responseBytes, &mcpToolResponse)
 	if unmarshalError != nil {
 		m.logger.Printf("Failed to parse server response: %v", unmarshalError)
 		return ToolResult{}, unmarshalError

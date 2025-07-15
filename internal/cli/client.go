@@ -169,6 +169,37 @@ func handleGitHubTools() {
 	tool := os.Args[3]
 
 	switch tool {
+	case "get-pull-requests":
+		prFlag := flag.NewFlagSet("get-pull-requests", flag.ContinueOnError)
+		repo := prFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+		state := prFlag.String("state", "", "Either open, closed, or all to filter by state (default: open)")
+		limit := prFlag.Int("limit", 30, "Limit on results to returned for pull requests. Default 30 max 100")
+		sort := prFlag.String("sort", "", "Either created, updated, popularity, or long-running to sort (default: created)")
+		direction := prFlag.String("direction", "", "Direction to sort (default: desc)")
+
+		parseFlagError := prFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewPRRequest(*repo, *state, *sort, *direction, *limit)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
 	case "get-repo-info":
 		repoFlag := flag.NewFlagSet("get-repo-info", flag.ContinueOnError)
 
@@ -198,9 +229,40 @@ func handleGitHubTools() {
 		}
 		return
 	case "get-recent-commits":
-		repoFlag := flag.NewFlagSet("get-recent-commits", flag.ContinueOnError)
+		recentCommitsFlag := flag.NewFlagSet("get-recent-commits", flag.ContinueOnError)
 
+		repo := recentCommitsFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+
+		parseFlagError := recentCommitsFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewRecentCommitsRequest(*repo)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
+	case "list-issues":
+		repoFlag := flag.NewFlagSet("list-issues", flag.ContinueOnError)
 		repo := repoFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+		state := repoFlag.String("state", "", "Either open, closed, or all to filter by state (default: open)")
+		limit := repoFlag.Int("limit", 30, "Limit on results to returned for pull requests. Default 30 max 100")
+		sort := repoFlag.String("sort", "", "Either created, updated, popularity, or long-running to sort (default: created)")
+		direction := repoFlag.String("direction", "", "Direction to sort (default: desc)")
 
 		parseFlagError := repoFlag.Parse(os.Args[4:])
 		if parseFlagError != nil {
@@ -208,7 +270,39 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewRecentCommitsRequest(*repo)
+		request := daemon.NewRepoIssuesRequest(*repo, *state, *sort, *direction, *limit)
+
+		var toolResponse response.ToolResponse
+		postRequestError := sendPostRequest(request, &toolResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if toolResponse.Success {
+			for _, c := range toolResponse.Result.Content {
+				fmt.Printf("✅ %s\n", c.Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", toolResponse.Error)
+		}
+		return
+	case "search-code":
+		searchCodeFlag := flag.NewFlagSet("search-code", flag.ContinueOnError)
+
+		query := searchCodeFlag.String("query", "", "Search query")
+		repo := searchCodeFlag.String("repo", "", "GitHub repository formatted as owner/repo")
+		language := searchCodeFlag.String("language", "", "Programming language")
+		path := searchCodeFlag.String("path", "", "Path to search in")
+		limit := searchCodeFlag.Int("limit", 30, "Limit on results to returned in the search. Default 30 max 100")
+
+		parseFlagError := searchCodeFlag.Parse(os.Args[4:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.NewSearchCodeRequest(*query, *repo, *language, *path, *limit)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
