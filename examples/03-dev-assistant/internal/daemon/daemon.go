@@ -122,15 +122,7 @@ func (d *Daemon) handleStart(w http.ResponseWriter, req DaemonRequest) {
 }
 
 func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
-	err := d.manager.StopProject(req.Name)
-
-	if err != nil {
-		res := response.StopResponse{
-			BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
-		}
-		response.SendJSONResponse(w, res, http.StatusInternalServerError)
-		return
-	}
+	d.manager.StopProject(req.Name)
 
 	res := response.StopResponse{
 		BaseResponse: response.BaseResponse{Success: true},

@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -17,6 +19,7 @@ import (
 
 type Daemon struct {
 	manager *manager.Manager
+	server  *http.Server
 }
 
 type DaemonRequest struct {
@@ -286,8 +289,13 @@ func (d *Daemon) sendToolSuccess(w http.ResponseWriter, result manager.ToolResul
 }
 
 func NewDaemon(m *manager.Manager) *Daemon {
+	s := &http.Server{
+		Addr:    ":8080",
+		Handler: nil,
+	}
 	return &Daemon{
 		manager: m,
+		server:  s,
 	}
 }
 
@@ -309,15 +317,7 @@ func (d *Daemon) handleStart(w http.ResponseWriter, req DaemonRequest) {
 }
 
 func (d *Daemon) handleStop(w http.ResponseWriter, req DaemonRequest) {
-	err := d.manager.StopProject(req.Name)
-
-	if err != nil {
-		res := response.StopResponse{
-			BaseResponse: response.BaseResponse{Success: false, Error: err.Error()},
-		}
-		response.SendJSONResponse(w, res, http.StatusInternalServerError)
-		return
-	}
+	d.manager.StopProject(req.Name)
 
 	res := response.StopResponse{
 		BaseResponse: response.BaseResponse{Success: true},
@@ -529,7 +529,7 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 }
 
 func requiresName(command string) bool {
-	return command != "status" && command != "health"
+	return command != "status" && command != "health" && command != "daemon-stop"
 }
 
 func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
@@ -569,6 +569,17 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		d.handleHealthCheck(w, req)
 	case "tool":
 		d.handleToolCall(w, req)
+	case "daemon-stop":
+		res := response.BaseResponse{
+			Success: true,
+		}
+		response.SendJSONResponse(w, res, http.StatusOK)
+
+		// Small delay to let response send, then stop
+		go func() {
+			time.Sleep(100 * time.Millisecond)
+			d.stopDaemon()
+		}()
 	default:
 		res := response.BaseResponse{
 			Success: false,
@@ -580,9 +591,17 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 
 func startDaemon(m *manager.Manager) {
 	daemon := NewDaemon(m)
-	http.HandleFunc("/", daemon.handleRequest)
+	daemon.server.Handler = http.HandlerFunc(daemon.handleRequest)
 	log.Printf("Starting daemon on port :8080...")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(daemon.server.ListenAndServe())
+}
+
+func (d *Daemon) stopDaemon() {
+	d.manager.StopRunningProjects()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	d.server.Shutdown(ctx)
 }
 
 func HandleDaemon(configPath string) error {
@@ -604,6 +623,26 @@ func HandleDaemon(configPath string) error {
 		logger := log.New(os.Stdout, "DEV_ASSISTANT: ", log.LstdFlags)
 		manager := manager.NewManager(&fileData, config.SaveConfig, logger)
 		startDaemon(manager)
+	case "stop":
+		jsonData, _ := json.Marshal(DaemonRequest{Command: "daemon-stop"})
+		jsonBody := bytes.NewReader(jsonData)
+		resp, err := http.Post("http://localhost:8080", "application/json", jsonBody)
+		if err != nil {
+			return fmt.Errorf("failed to send stop request: %w", err)
+		}
+		defer resp.Body.Close()
+
+		var daemonStopResponse response.BaseResponse
+		if err := json.NewDecoder(resp.Body).Decode(&daemonStopResponse); err != nil {
+			return fmt.Errorf("failed to decode response: %w", err)
+		}
+
+		if daemonStopResponse.Success {
+			fmt.Println("✅ daemon stopped")
+		} else {
+			return fmt.Errorf("❌ Error stopping daemon: %s", daemonStopResponse.Error)
+		}
+		return nil
 	default:
 		fmt.Printf("daemon command %s not implemented\n", command)
 	}

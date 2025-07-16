@@ -66,10 +66,10 @@ func (m *Manager) StartProject(name string) error {
 	return nil
 }
 
-func (m *Manager) StopProject(name string) error {
+func (m *Manager) StopProject(name string) {
 	connection, exists := m.runningProjects[name]
 	if !exists {
-		return fmt.Errorf("project with name '%s' is not running", name)
+		m.logger.Printf("project with name '%s' is not running", name)
 	}
 
 	closeStdinError := connection.Stdin.Close()
@@ -119,7 +119,6 @@ func (m *Manager) StopProject(name string) error {
 
 	delete(m.runningProjects, name)
 	m.logger.Printf("Successfully stopped project %s", name)
-	return nil
 }
 
 func (m *Manager) CheckProjectRunning(name string) ProjectStatus {

@@ -77,3 +77,20 @@ func (m *Manager) CheckHealth(timeout time.Duration) []HealthResult {
 
 	return heathResults
 }
+
+func (m *Manager) StopRunningProjects() {
+	if len(m.runningProjects) == 0 {
+		m.logger.Printf("No projects running")
+		return
+	}
+
+	projects := m.GetProjects()
+	for _, project := range projects {
+		if _, exists := m.runningProjects[project.Name]; exists {
+			// Logging takes place in StopProject method
+			m.StopProject(project.Name)
+		}
+	}
+
+	m.logger.Printf("All running projects stopped")
+}

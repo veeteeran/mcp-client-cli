@@ -436,7 +436,6 @@ func HandleClient() {
 		} else {
 			fmt.Printf("❌ Error: %s\n", healthResponse.Error)
 		}
-
 	case "tool":
 		serverName := os.Args[2]
 		switch serverName {

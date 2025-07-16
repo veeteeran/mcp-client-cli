@@ -21,10 +21,7 @@ func HandleStopProject(m *manager.Manager, args []string) error {
 		return fmt.Errorf("name of the project flag is missing")
 	}
 
-	stopProjectError := m.StopProject(*name)
-	if stopProjectError != nil {
-		return stopProjectError
-	}
+	m.StopProject(*name)
 
 	fmt.Printf("Project %s stopped\n", *name)
 	return nil
