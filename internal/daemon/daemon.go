@@ -8,7 +8,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/viet/mcp-client-cli/internal/config"
@@ -592,6 +594,16 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 func startDaemon(m *manager.Manager) {
 	daemon := NewDaemon(m)
 	daemon.server.Handler = http.HandlerFunc(daemon.handleRequest)
+
+	signalChan := make(chan os.Signal, 1)
+	signal.Notify(signalChan, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		<-signalChan
+		fmt.Println("\nReceived interrupt signal, shutting down gracefully...")
+		daemon.stopDaemon()
+	}()
+
 	log.Printf("Starting daemon on port :8080...")
 	log.Fatal(daemon.server.ListenAndServe())
 }
