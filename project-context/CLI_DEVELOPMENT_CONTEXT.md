@@ -282,9 +282,7 @@ go run main.go tool weather get-forecast  # (daemon not running)
 
 ### Phase 1.7: Advanced Features (CURRENT PHASE)
 
-- [ ] **Tool discovery implementation**: Dynamic tool validation via MCP tools/list method
 - [ ] **GitHub server integration**: Second MCP server for multi-server validation
-- [ ] **Enhanced parameter validation**: Tool discovery for dynamic validation
 - [ ] **Production features**: Graceful shutdown, connection recovery, health monitoring
 
 ### Phase 1.8: Production Readiness (NEXT PHASE)
@@ -592,7 +590,6 @@ go run main.go tool weather get-alerts --state="TX"
 
 ### Phase 1.7 Target (Advanced Features)
 
-- [ ] **Tool discovery working**: Dynamic tool validation via tools/list method
 - [ ] **GitHub tools working**: Repository operations through daemon
 - [ ] **Multi-server support**: Both weather and GitHub running simultaneously
 - [ ] **Enhanced validation**: Server-driven parameter validation
@@ -650,9 +647,7 @@ go run main.go tool weather get-alerts --state="TX"
 
 ### Ready to Implement
 
-- Tool discovery via tools/list method for dynamic validation
 - GitHub server integration with same multi-tool patterns
-- Enhanced parameter validation and user experience
 - Production features (graceful shutdown, connection recovery)
 
 ### Future Considerations
@@ -663,7 +658,6 @@ go run main.go tool weather get-alerts --state="TX"
 
 ## Next Session Priorities
 
-1. **Tool discovery implementation** - Dynamic tool validation using MCP tools/list
 2. **GitHub server integration** - Second MCP server to validate multi-server architecture
 3. **Production features** - Graceful shutdown and connection recovery
 4. **User experience polish** - Better error messages and parameter handling

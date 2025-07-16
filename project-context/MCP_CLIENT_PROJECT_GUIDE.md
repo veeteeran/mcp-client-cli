@@ -72,9 +72,7 @@ Building a Go-based CLI client that orchestrates existing MCP servers for develo
 
 ### Phase 1.7: Advanced Features (CURRENT PHASE)
 
-- [ ] **Tool discovery implementation**: Dynamic tool validation via MCP tools/list method
 - [ ] **GitHub server integration**: Second MCP server for multi-server validation
-- [ ] **Enhanced parameter validation**: Tool discovery for dynamic validation
 - [ ] **Multi-server coordination**: Weather + GitHub tools working simultaneously
 - [ ] **Complex workflows**: Multi-tool operations and data correlation
 - [ ] **Configuration management**: Enhanced server credentials and endpoint handling
@@ -353,7 +351,6 @@ type DaemonResponse interface {
 - ✅ **Multi-tool implementation patterns** (parameter validation extraction, response helpers)
 - ✅ **Scalable architecture patterns** (adding new tools with consistent patterns)
 - ✅ **HTTP error handling sophistication** (appropriate status codes for different error types)
-- [ ] **Tool discovery patterns** (dynamic validation via MCP tools/list method)
 - [ ] **Multi-server orchestration patterns** (coordinating multiple MCP servers)
 - [ ] **Production daemon patterns** (graceful shutdown, signal handling, recovery)
 - [ ] **CLI framework progression** (flag → cobra migration for enhanced UX)
@@ -362,10 +359,9 @@ type DaemonResponse interface {
 
 ### Immediate Actions (Advanced Features Focus)
 
-1. **Tool discovery implementation** - Use MCP tools/list for dynamic tool validation instead of hardcoded tool names
-2. **GitHub server integration** - Add second MCP server to validate multi-server architecture
-3. **Enhanced parameter validation** - Server-driven validation through tool discovery
-4. **Multi-server coordination** - Weather + GitHub tools working simultaneously
+1. **GitHub server integration** - Add second MCP server to validate multi-server architecture
+2. **Enhanced parameter validation** - Server-driven validation through tool discovery
+3. **Multi-server coordination** - Weather + GitHub tools working simultaneously
 
 ### Short-term Goals (Production Features)
 
@@ -414,7 +410,6 @@ type DaemonResponse interface {
 
 ### Phase 1.7 Success Criteria (Advanced Features - Current Target)
 
-- [ ] **Tool discovery working** - Dynamic tool validation via tools/list method
 - [ ] **GitHub tools working** - Repository operations through daemon
 - [ ] **Multi-server support** - Both weather and GitHub running simultaneously
 - [ ] **Enhanced validation** - Server-driven parameter validation
@@ -670,4 +665,4 @@ arguments := map[string]interface{}{
 
 **Achievement**: From basic Go CLI examples to working multi-tool MCP execution with real weather APIs - complete technical progression demonstrated with production-ready patterns and professional quality implementation. The architecture has been proven to scale cleanly from single-tool to multi-tool implementation with consistent, maintainable patterns.
 
-**Ready for Phase 1.7**: Tool discovery, GitHub integration, and multi-server coordination - the next major milestone in building a comprehensive developer productivity tool.
+**Ready for Phase 1.7**: GitHub integration, and multi-server coordination - the next major milestone in building a comprehensive developer productivity tool.

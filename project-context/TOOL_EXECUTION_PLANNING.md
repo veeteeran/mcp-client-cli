@@ -378,7 +378,6 @@ if toolResponse.Success {
 
 ### Single Server Excellence (Recommended Path)
 
-- **Tool discovery implementation**: Dynamic validation via tools/list
 - **Additional weather tools**: get-alerts and enhanced functionality
 - **Production readiness**: Graceful shutdown and connection recovery
 - **User experience polish**: Better validation, help, and output formatting

@@ -454,7 +454,6 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 
 ### Ready for Advanced Features
 
-- **Tool discovery**: MCP tools/list implementation for dynamic validation across servers
 - **GitHub integration**: Second MCP server with multiple repository tools
 - **Production features**: Graceful shutdown, connection recovery, monitoring across servers
 - **User experience enhancement**: Better validation, output formatting, help systems for all tools
@@ -522,7 +521,6 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 
 ### Ready for Advanced Features (Phase 1.7+)
 
-- Tool discovery for dynamic validation
 - GitHub server integration for multi-server coordination
 - Production features for enterprise readiness
 - Enhanced user experience and workflow capabilities
@@ -535,7 +533,7 @@ From hanging CLI commands to working weather forecasts (Phase 1.5) to **comprehe
 
 The foundation is rock solid. The architecture is proven scalable with real tools. The implementation is production-ready with professional patterns.
 
-**Ready for Phase 1.7**: Tool discovery, GitHub integration, and multi-server coordination - the next major milestone toward a comprehensive developer productivity tool.
+**Ready for Phase 1.7**: GitHub integration, and multi-server coordination - the next major milestone toward a comprehensive developer productivity tool.
 
 **This represents significant architectural evolution** that demonstrates advanced Go programming, scalable system design, and professional software development practices. The multi-tool MCP client works exactly as envisioned, with real weather data flowing through proper MCP channels for multiple tools with consistent, maintainable patterns.
 
