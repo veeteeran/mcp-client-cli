@@ -582,6 +582,23 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(100 * time.Millisecond)
 			d.stopDaemon()
 		}()
+	case "list-tools":
+		serverName := req.Name
+		listToolResult, listToolsError := d.manager.ListTools(serverName)
+		if listToolsError != nil {
+			res := response.StartResponse{
+				BaseResponse: response.BaseResponse{Success: false, Error: listToolsError.Error()},
+			}
+			response.SendJSONResponse(w, res, http.StatusInternalServerError)
+			return
+		}
+
+		res := response.ListToolsResponse{
+			BaseResponse: response.BaseResponse{Success: true},
+			Result:       listToolResult,
+		}
+		response.SendJSONResponse(w, res, http.StatusOK)
+		return
 	default:
 		res := response.BaseResponse{
 			Success: false,
