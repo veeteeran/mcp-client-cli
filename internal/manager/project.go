@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -63,6 +65,17 @@ func (m *Manager) StartProject(name string) error {
 
 	m.runningProjects[name] = &connection
 
+	toolsResult, listToolsError := m.ListTools(name)
+	if listToolsError != nil {
+		return listToolsError
+	}
+
+	m.toolCache[name] = toolsResult.Tools
+	m.logger.Printf("Cached %d tools for server %s", len(toolsResult.Tools), name)
+	for _, tool := range toolsResult.Tools {
+		m.logger.Printf("  - %s: %s", tool.Name, tool.Description)
+	}
+
 	return nil
 }
 
@@ -118,6 +131,7 @@ func (m *Manager) StopProject(name string) {
 	}
 
 	delete(m.runningProjects, name)
+	delete(m.toolCache, name)
 	m.logger.Printf("Successfully stopped project %s", name)
 }
 
@@ -306,6 +320,54 @@ func getMCPToolRequest(toolName string, params ToolParameter) MCPToolRequest {
 	}
 }
 
+type MCPListToolParams struct {
+	Cursor string `json:"cursor"`
+}
+
+type MCPListToolRequest struct {
+	JSONRPC string            `json:"jsonrpc"`
+	Method  string            `json:"method"`
+	Id      int               `json:"id"`
+	Params  MCPListToolParams `json:"params"`
+}
+
+type ToolsInputSchema struct {
+	Type       string
+	Properties map[string]interface{}
+	Required   []string
+}
+type Tools struct {
+	Name        string
+	Title       string
+	Description string
+	InputSchema ToolsInputSchema
+}
+type ListToolsResult struct {
+	Tools      []Tools
+	NextCursor string
+}
+type ListToolsResponse struct {
+	JSONRPC string
+	Id      int
+	Result  ListToolsResult
+}
+
+type FlexibleMCPResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	Id      int             `json:"id"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   json.RawMessage `json:"error,omitempty"`
+}
+
+func getToolListRequest() MCPListToolRequest {
+	return MCPListToolRequest{
+		JSONRPC: "2.0",
+		Method:  "tools/list",
+		Id:      1,
+		Params:  MCPListToolParams{Cursor: "optional-cursor-value"},
+	}
+}
+
 // Handles responses larger than any fixed buffer size
 func readJSONResponse(reader io.Reader) ([]byte, error) {
 	scanner := bufio.NewScanner(reader)
@@ -380,4 +442,158 @@ func (m *Manager) CallTool(serverName, toolName string, params ToolParameter) (T
 	}
 
 	return ToolResult{Content: mcpToolResponse.Result.Content, IsError: mcpToolResponse.Result.IsError}, nil
+}
+
+func (m *Manager) ListTools(serverName string) (ListToolsResult, error) {
+	connection, exists := m.runningProjects[serverName]
+	if !exists {
+		return ListToolsResult{}, fmt.Errorf("server %s not running", serverName)
+	}
+
+	m.logger.Printf("listing tools for server %s", serverName)
+
+	toolListRequest := getToolListRequest()
+
+	requestBytes, marshalError := json.Marshal(toolListRequest)
+	if marshalError != nil {
+		return ListToolsResult{}, fmt.Errorf("failed to marshal tool request: %w", marshalError)
+	}
+
+	request := string(requestBytes)
+	m.logger.Printf("Sending list tools request %s\n", request)
+
+	_, listToolsRequestError := connection.Stdin.Write([]byte(request + "\n"))
+	if listToolsRequestError != nil {
+		m.logger.Printf("Failed to write listToolsRequest: %v\n", listToolsRequestError)
+		return ListToolsResult{}, listToolsRequestError
+	}
+
+	m.logger.Printf("MCP list tools request sent successfully\n")
+	m.logger.Printf("Waiting for %s server response...\n", serverName)
+
+	responseBytes, readError := readJSONResponse(connection.Stdout)
+	if readError != nil {
+		m.logger.Printf("Failed to read response: %v\n", readError)
+		return ListToolsResult{}, readError
+	}
+
+	m.logger.Printf("Received %d bytes: %s\n", len(responseBytes), string(responseBytes))
+
+	var flexResponse FlexibleMCPResponse
+	unmarshalError := json.Unmarshal(responseBytes, &flexResponse)
+	if unmarshalError != nil {
+		m.logger.Printf("Failed to parse server response: %v", unmarshalError)
+		return ListToolsResult{}, unmarshalError
+	}
+
+	if flexResponse.Error != nil {
+		// Log the raw error for debugging
+		m.logger.Printf("Server returned error: %s", string(flexResponse.Error))
+		return ListToolsResult{}, fmt.Errorf("server returned error: %s", string(flexResponse.Error))
+	}
+
+	var toolsResponse struct {
+		Tools      []Tools `json:"tools"`
+		NextCursor string  `json:"nextCursor,omitempty"`
+	}
+
+	if err := json.Unmarshal(flexResponse.Result, &toolsResponse); err != nil {
+		m.logger.Printf("Failed to parse tools list result: %v", err)
+		return ListToolsResult{}, fmt.Errorf("failed to parse tools list: %w", err)
+	}
+
+	result := ListToolsResult{
+		Tools:      toolsResponse.Tools,
+		NextCursor: toolsResponse.NextCursor,
+	}
+
+	m.logger.Printf("Successfully parsed %d tools", len(result.Tools))
+	return result, nil
+}
+
+func (m *Manager) getTools(serverName string) ([]Tools, error) {
+	tools, exists := m.toolCache[serverName]
+	if !exists {
+		return nil, fmt.Errorf("no tools cached for server %s", serverName)
+	}
+
+	return tools, nil
+}
+
+func (m *Manager) findTool(tools []Tools, toolName string) (Tools, error) {
+	for _, t := range tools {
+		if t.Name == toolName {
+			return t, nil
+		}
+	}
+
+	return Tools{}, fmt.Errorf("tool %s not found", toolName)
+}
+
+func (m *Manager) GetToolParams(serverName, toolName string) ([]string, error) {
+	tools, getToolsError := m.getTools(serverName)
+	if getToolsError != nil {
+		return nil, getToolsError
+	}
+
+	tool, findToolError := m.findTool(tools, toolName)
+	if findToolError != nil {
+		return nil, findToolError
+	}
+
+	toolParameters := slices.Collect(maps.Keys(tool.InputSchema.Properties))
+
+	return toolParameters, nil
+}
+
+func (m *Manager) GetToolParamType(serverName, toolName, paramName string) (string, error) {
+	tools, getToolsError := m.getTools(serverName)
+	if getToolsError != nil {
+		return "", getToolsError
+	}
+
+	tool, findToolError := m.findTool(tools, toolName)
+	if findToolError != nil {
+		return "", findToolError
+	}
+
+	param, exists := tool.InputSchema.Properties[paramName]
+	if !exists {
+		return "", fmt.Errorf("parameter %s not found in tool %s", paramName, toolName)
+	}
+
+	paramMap, ok := param.(map[string]interface{})
+	if !ok {
+		return "", fmt.Errorf("invalid parameter schema for %s", paramName)
+	}
+
+	paramType, exists := paramMap["type"]
+	if !exists {
+		return "", fmt.Errorf("no type specified for parameter %s", paramName)
+	}
+
+	typeStr, ok := paramType.(string)
+	if !ok {
+		return "", fmt.Errorf("invalid type format for parameter %s", paramName)
+	}
+
+	return typeStr, nil
+}
+
+func (m *Manager) IsParameterRequired(serverName, toolName, paramName string) (bool, error) {
+	tools, getToolsError := m.getTools(serverName)
+	if getToolsError != nil {
+		return false, getToolsError
+	}
+
+	tool, findToolError := m.findTool(tools, toolName)
+	if findToolError != nil {
+		return false, findToolError
+	}
+
+	if _, exists := tool.InputSchema.Properties[paramName]; !exists {
+		return false, fmt.Errorf("parameter %s not found in tool %s", paramName, toolName)
+	}
+
+	return slices.Contains(tool.InputSchema.Required, paramName), nil
 }

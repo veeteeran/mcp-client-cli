@@ -14,6 +14,7 @@ type Manager struct {
 	configSaver     func(*config.Config) error
 	logger          *log.Logger
 	runningProjects map[string]*MCPConnection
+	toolCache       map[string][]Tools
 }
 
 func NewManager(config *config.Config, configSaver func(*config.Config) error, logger *log.Logger) *Manager {
@@ -22,6 +23,7 @@ func NewManager(config *config.Config, configSaver func(*config.Config) error, l
 		configSaver:     configSaver,
 		logger:          logger,
 		runningProjects: make(map[string]*MCPConnection),
+		toolCache:       make(map[string][]Tools),
 	}
 }
 
