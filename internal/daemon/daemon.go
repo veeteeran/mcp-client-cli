@@ -4,86 +4,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/viet/mcp-client-cli/internal/manager"
 	"github.com/viet/mcp-client-cli/internal/orchestrator"
 	"github.com/viet/mcp-client-cli/internal/request"
 	"github.com/viet/mcp-client-cli/internal/response"
-	"github.com/viet/mcp-client-cli/internal/tools/github"
-	"github.com/viet/mcp-client-cli/internal/tools/weather"
+	"github.com/viet/mcp-client-cli/internal/tools/validation"
 )
 
 type Daemon struct {
 	manager *manager.Manager
 	server  *http.Server
-}
-
-type ValidatedOrchestrationSpec struct {
-	ServerName string
-	ToolName   string
-	Parameters manager.ToolParameter
-}
-
-func (d *Daemon) validateOrchestrationSpec(parsedToolsSpec orchestrator.ParsedToolSpec) (ValidatedOrchestrationSpec, error) {
-	tool, findToolError := d.manager.FindTool(parsedToolsSpec.ServerName, parsedToolsSpec.ToolName)
-	if findToolError != nil {
-		return ValidatedOrchestrationSpec{}, findToolError
-	}
-
-	parsedParameters, parseParametersError := orchestrator.ParseParameters(parsedToolsSpec.RawParameters)
-	if parseParametersError != nil {
-		return ValidatedOrchestrationSpec{}, parseParametersError
-	}
-
-	var paramNames []string
-	for _, pp := range parsedParameters {
-		paramNames = append(paramNames, pp.ParamName)
-	}
-
-	requiredParameters := tool.InputSchema.Required
-	for _, requiredParameter := range requiredParameters {
-		if !slices.Contains(paramNames, requiredParameter) {
-			return ValidatedOrchestrationSpec{}, fmt.Errorf("missing required parameter for server: %s tool %s", parsedToolsSpec.ServerName, parsedToolsSpec.ToolName)
-		}
-	}
-
-	convertedParams, convertParamsError := orchestrator.ConvertParameterValues(d.manager, parsedToolsSpec.ServerName, parsedToolsSpec.ToolName, parsedParameters)
-	if convertParamsError != nil {
-		return ValidatedOrchestrationSpec{}, convertParamsError
-	}
-
-	toolParameters, validateParametersError := validateParameters(parsedToolsSpec.ServerName, parsedToolsSpec.ToolName, convertedParams)
-
-	if validateParametersError != nil {
-		return ValidatedOrchestrationSpec{}, validateParametersError
-	}
-
-	return ValidatedOrchestrationSpec{
-		ServerName: parsedToolsSpec.ServerName,
-		ToolName:   parsedToolsSpec.ToolName,
-		Parameters: toolParameters,
-	}, nil
-}
-
-func validateParameters(serverName, toolName string, parameters map[string]interface{}) (manager.ToolParameter, error) {
-	switch serverName {
-	case "github":
-		githubParams, validateGitHubParamsError := github.ValidateGitHubParams(toolName, parameters)
-		if validateGitHubParamsError != nil {
-			return manager.WeatherAlertParams{}, validateGitHubParamsError
-		}
-		return githubParams, nil
-	case "weather":
-		weatherParams, validateWeatherParamsError := weather.ValidateWeatherParams(toolName, parameters)
-		if validateWeatherParamsError != nil {
-			return manager.WeatherAlertParams{}, validateWeatherParamsError
-		}
-		return weatherParams, nil
-	default:
-		return nil, fmt.Errorf("could not validate tool parameters server %s not found", serverName)
-	}
 }
 
 func (d *Daemon) sendToolError(w http.ResponseWriter, err error, statusCode int) {
@@ -190,7 +122,7 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req request.DaemonRequest
 		return
 	}
 
-	validatedParams, validateError := validateParameters(req.Name, req.Tool, req.Parameters)
+	validatedParams, validateError := validation.ValidateParameters(req.Name, req.Tool, req.Parameters)
 	if validateError != nil {
 		d.sendToolError(w, validateError, http.StatusBadRequest)
 		return
@@ -297,7 +229,7 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, spec := range parsedToolSpecs {
-			validatedSpec, validateSpecError := d.validateOrchestrationSpec(spec)
+			validatedSpec, validateSpecError := orchestrator.ValidateOrchestratorSpec(d.manager, spec)
 			if validateSpecError != nil {
 				res := response.OrchestrateResponse{
 					BaseResponse: response.BaseResponse{Success: false, Error: validateSpecError.Error()},

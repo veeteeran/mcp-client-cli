@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/viet/mcp-client-cli/internal/manager"
-	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
 func validateWeatherAlertParams(parameters map[string]interface{}) (manager.WeatherAlertParams, error) {
@@ -18,6 +17,18 @@ func validateWeatherAlertParams(parameters map[string]interface{}) (manager.Weat
 	}, nil
 }
 
+func ValidateGetForecastParams(latitude float64, longitude float64) error {
+	if latitude > 90 || latitude < -90 {
+		return fmt.Errorf("latitude %f is not valid", latitude)
+	}
+
+	if longitude > 180 || longitude < -180 {
+		return fmt.Errorf("longitude %f is not valid", longitude)
+	}
+
+	return nil
+}
+
 func validateForecastParams(parameters map[string]interface{}) (manager.WeatherForecastParams, error) {
 	latitude, ok := parameters["latitude"].(float64)
 	if !ok {
@@ -29,7 +40,7 @@ func validateForecastParams(parameters map[string]interface{}) (manager.WeatherF
 		return manager.WeatherForecastParams{}, fmt.Errorf("longitude missing or invalid type")
 	}
 
-	forecastParamsError := validation.ValidateGetForecastParams(latitude, longitude)
+	forecastParamsError := ValidateGetForecastParams(latitude, longitude)
 	if forecastParamsError != nil {
 		return manager.WeatherForecastParams{}, forecastParamsError
 	}

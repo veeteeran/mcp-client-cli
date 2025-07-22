@@ -5,12 +5,6 @@ import (
 	"strings"
 )
 
-type ParsedToolSpec struct {
-	ServerName    string
-	ToolName      string
-	RawParameters string
-}
-
 func ParseToolSpec(spec string) (ParsedToolSpec, error) {
 	serverToolParams := strings.Split(spec, ":")
 	if len(serverToolParams) < 2 {

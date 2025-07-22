@@ -15,7 +15,6 @@ import (
 	"github.com/viet/mcp-client-cli/internal/response"
 	"github.com/viet/mcp-client-cli/internal/tools/github"
 	"github.com/viet/mcp-client-cli/internal/tools/weather"
-	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
 func sendPostRequest[T response.DaemonResponse](request request.DaemonRequest, response *T) error {
@@ -62,7 +61,7 @@ func handleWeatherTools() {
 			return
 		}
 
-		forecastParamsError := validation.ValidateGetForecastParams(*latitude, *longitude)
+		forecastParamsError := weather.ValidateGetForecastParams(*latitude, *longitude)
 		if forecastParamsError != nil {
 			fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
 			return
