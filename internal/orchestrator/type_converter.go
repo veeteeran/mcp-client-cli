@@ -27,19 +27,14 @@ func ConvertParameterValue(mgr *manager.Manager, serverName, toolName, paramName
 	}
 }
 
-type ConvertedParams struct {
-	Parameters map[string]interface{}
-}
-
-func ConvertParameterValues(mgr *manager.Manager, serverName, toolName string, parsedParameters []ParsedParameter) (ConvertedParams, error) {
-	var convertedParams ConvertedParams
-	convertedParams.Parameters = make(map[string]interface{})
+func ConvertParameterValues(mgr *manager.Manager, serverName, toolName string, parsedParameters []ParsedParameter) (map[string]interface{}, error) {
+	convertedParams := make(map[string]interface{})
 	for _, parsedParameter := range parsedParameters {
 		convertedParamValue, convertParamError := ConvertParameterValue(mgr, serverName, toolName, parsedParameter.ParamName, parsedParameter.ParamValue)
 		if convertParamError != nil {
-			return ConvertedParams{}, convertParamError
+			return convertedParams, convertParamError
 		}
-		convertedParams.Parameters[parsedParameter.ParamName] = convertedParamValue
+		convertedParams[parsedParameter.ParamName] = convertedParamValue
 	}
 
 	return convertedParams, nil

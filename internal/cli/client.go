@@ -10,13 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/viet/mcp-client-cli/internal/daemon"
 	"github.com/viet/mcp-client-cli/internal/manager"
+	"github.com/viet/mcp-client-cli/internal/request"
 	"github.com/viet/mcp-client-cli/internal/response"
+	"github.com/viet/mcp-client-cli/internal/tools/github"
+	"github.com/viet/mcp-client-cli/internal/tools/weather"
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
 
-func sendPostRequest[T response.DaemonResponse](request daemon.DaemonRequest, response *T) error {
+func sendPostRequest[T response.DaemonResponse](request request.DaemonRequest, response *T) error {
 	jsonData, marshalError := json.Marshal(request)
 	if marshalError != nil {
 		return fmt.Errorf("failed to marshal request: %w", marshalError)
@@ -66,7 +68,7 @@ func handleWeatherTools() {
 			return
 		}
 
-		request := daemon.NewForecastRequest(*latitude, *longitude)
+		request := weather.NewForecastRequest(*latitude, *longitude)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -93,7 +95,7 @@ func handleWeatherTools() {
 			return
 		}
 
-		request := daemon.NewWeatherAlertRequest(*state)
+		request := weather.NewWeatherAlertRequest(*state)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -183,7 +185,7 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewPRRequest(*repo, *state, *sort, *direction, *limit)
+		request := github.NewPRRequest(*repo, *state, *sort, *direction, *limit)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -211,7 +213,7 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewRepoInfoRequest(*repo)
+		request := github.NewRepoInfoRequest(*repo)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -239,7 +241,7 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewRecentCommitsRequest(*repo)
+		request := github.NewRecentCommitsRequest(*repo)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -270,7 +272,7 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewRepoIssuesRequest(*repo, *state, *sort, *direction, *limit)
+		request := github.NewRepoIssuesRequest(*repo, *state, *sort, *direction, *limit)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -302,7 +304,7 @@ func handleGitHubTools() {
 			return
 		}
 
-		request := daemon.NewSearchCodeRequest(*query, *repo, *language, *path, *limit)
+		request := github.NewSearchCodeRequest(*query, *repo, *language, *path, *limit)
 
 		var toolResponse response.ToolResponse
 		postRequestError := sendPostRequest(request, &toolResponse)
@@ -320,7 +322,7 @@ func handleGitHubTools() {
 		}
 		return
 	default:
-		fmt.Printf("tool %s not configured for github server", tool)
+		fmt.Printf("tool %s not configured for github server\n", tool)
 
 	}
 }
@@ -345,7 +347,7 @@ func HandleClient() {
 			return
 		}
 
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command: "start",
 			Name:    *name,
 		}
@@ -373,7 +375,7 @@ func HandleClient() {
 			return
 		}
 
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command: "stop",
 			Name:    *name,
 		}
@@ -391,7 +393,7 @@ func HandleClient() {
 			fmt.Printf("❌ Error: %s\n", stopResponse.Error)
 		}
 	case "status":
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command: "status",
 		}
 
@@ -417,7 +419,7 @@ func HandleClient() {
 			fmt.Println(parseFlagError.Error())
 			return
 		}
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command: "health",
 			Parameters: map[string]interface{}{
 				"timeout": timeout.String(),
@@ -461,7 +463,7 @@ func HandleClient() {
 			return
 		}
 
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command:  "orchestrate",
 			ToolSpec: *toolFlag,
 		}
@@ -492,7 +494,7 @@ func HandleClient() {
 			return
 		}
 
-		request := daemon.DaemonRequest{
+		request := request.DaemonRequest{
 			Command: "list-tools",
 			Name:    *serverName,
 		}
