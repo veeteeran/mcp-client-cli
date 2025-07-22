@@ -511,16 +511,11 @@ func (m *Manager) ListTools(serverName string) (ListToolsResult, error) {
 	return result, nil
 }
 
-func (m *Manager) getTools(serverName string) ([]Tools, error) {
+func (m *Manager) FindTool(serverName, toolName string) (Tools, error) {
 	tools, exists := m.toolCache[serverName]
 	if !exists {
-		return nil, fmt.Errorf("no tools cached for server %s", serverName)
+		return Tools{}, fmt.Errorf("no tools cached for server %s", serverName)
 	}
-
-	return tools, nil
-}
-
-func (m *Manager) findTool(tools []Tools, toolName string) (Tools, error) {
 	for _, t := range tools {
 		if t.Name == toolName {
 			return t, nil
@@ -531,12 +526,8 @@ func (m *Manager) findTool(tools []Tools, toolName string) (Tools, error) {
 }
 
 func (m *Manager) GetToolParams(serverName, toolName string) ([]string, error) {
-	tools, getToolsError := m.getTools(serverName)
-	if getToolsError != nil {
-		return nil, getToolsError
-	}
 
-	tool, findToolError := m.findTool(tools, toolName)
+	tool, findToolError := m.FindTool(serverName, toolName)
 	if findToolError != nil {
 		return nil, findToolError
 	}
@@ -547,12 +538,7 @@ func (m *Manager) GetToolParams(serverName, toolName string) ([]string, error) {
 }
 
 func (m *Manager) GetToolParamType(serverName, toolName, paramName string) (string, error) {
-	tools, getToolsError := m.getTools(serverName)
-	if getToolsError != nil {
-		return "", getToolsError
-	}
-
-	tool, findToolError := m.findTool(tools, toolName)
+	tool, findToolError := m.FindTool(serverName, toolName)
 	if findToolError != nil {
 		return "", findToolError
 	}
@@ -581,12 +567,7 @@ func (m *Manager) GetToolParamType(serverName, toolName, paramName string) (stri
 }
 
 func (m *Manager) IsParameterRequired(serverName, toolName, paramName string) (bool, error) {
-	tools, getToolsError := m.getTools(serverName)
-	if getToolsError != nil {
-		return false, getToolsError
-	}
-
-	tool, findToolError := m.findTool(tools, toolName)
+	tool, findToolError := m.FindTool(serverName, toolName)
 	if findToolError != nil {
 		return false, findToolError
 	}
@@ -596,4 +577,13 @@ func (m *Manager) IsParameterRequired(serverName, toolName, paramName string) (b
 	}
 
 	return slices.Contains(tool.InputSchema.Required, paramName), nil
+}
+
+func (m *Manager) GetRequiredToolParameters(serverName, toolName string) ([]string, error) {
+	tool, findToolError := m.FindTool(serverName, toolName)
+	if findToolError != nil {
+		return nil, findToolError
+	}
+
+	return tool.InputSchema.Required, nil
 }

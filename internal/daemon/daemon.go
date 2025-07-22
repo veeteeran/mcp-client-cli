@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/viet/mcp-client-cli/internal/config"
 	"github.com/viet/mcp-client-cli/internal/manager"
+	"github.com/viet/mcp-client-cli/internal/orchestrator"
 	"github.com/viet/mcp-client-cli/internal/response"
 	"github.com/viet/mcp-client-cli/internal/validation"
 )
@@ -31,15 +33,16 @@ type DaemonRequest struct {
 	Type       string                 `json:"type,omitempty"`
 	Tool       string                 `json:"tool,omitempty"`
 	Parameters map[string]interface{} `json:"params,omitempty"`
+	ToolSpec   string                 `json:"toolSpec,omitempty"`
 }
 
-func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, error) {
-	latitude, ok := req.Parameters["latitude"].(float64)
+func validateForecastParams(parameters map[string]interface{}) (manager.WeatherForecastParams, error) {
+	latitude, ok := parameters["latitude"].(float64)
 	if !ok {
 		return manager.WeatherForecastParams{}, fmt.Errorf("latitude missing or invalid type")
 	}
 
-	longitude, ok := req.Parameters["longitude"].(float64)
+	longitude, ok := parameters["longitude"].(float64)
 	if !ok {
 		return manager.WeatherForecastParams{}, fmt.Errorf("longitude missing or invalid type")
 	}
@@ -75,8 +78,8 @@ func validateRepoFormat(repo string) error {
 	return nil
 }
 
-func validateRepoParams(req DaemonRequest) (manager.GitHubRepoParams, error) {
-	repo, ok := req.Parameters["repo"].(string)
+func validateRepoParams(parameters map[string]interface{}) (manager.GitHubRepoParams, error) {
+	repo, ok := parameters["repo"].(string)
 	if !ok {
 		return manager.GitHubRepoParams{}, fmt.Errorf("repo missing or invalid type")
 	}
@@ -154,8 +157,8 @@ func NewRepoIssuesRequest(repo, state, sort, direction string, limit int) Daemon
 	return req
 }
 
-func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, error) {
-	state, ok := req.Parameters["state"].(string)
+func validateWeatherAlertParams(parameters map[string]interface{}) (manager.WeatherAlertParams, error) {
+	state, ok := parameters["state"].(string)
 	if !ok {
 		return manager.WeatherAlertParams{}, fmt.Errorf("state missing or invalid type")
 	}
@@ -165,15 +168,15 @@ func validateWeatherAlertParams(req DaemonRequest) (manager.WeatherAlertParams, 
 	}, nil
 }
 
-func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, error) {
-	query, ok := req.Parameters["query"].(string)
+func validateSearchCodeParams(parameters map[string]interface{}) (manager.SearchCodeParams, error) {
+	query, ok := parameters["query"].(string)
 	if !ok {
 		return manager.SearchCodeParams{}, fmt.Errorf("query string missing or invalid type")
 	}
 
 	// Optional parameters - check if they exist, then validate type
 	var repo string
-	if repoValue, exists := req.Parameters["repo"]; exists {
+	if repoValue, exists := parameters["repo"]; exists {
 		if repoStr, ok := repoValue.(string); ok {
 			repo = repoStr
 			if err := validateRepoFormat(repo); err != nil {
@@ -185,7 +188,7 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	}
 
 	var language string
-	if langValue, exists := req.Parameters["language"]; exists {
+	if langValue, exists := parameters["language"]; exists {
 		if langStr, ok := langValue.(string); ok {
 			language = langStr
 		} else {
@@ -194,7 +197,7 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	}
 
 	var path string
-	if pathValue, exists := req.Parameters["path"]; exists {
+	if pathValue, exists := parameters["path"]; exists {
 		if pathStr, ok := pathValue.(string); ok {
 			path = pathStr
 		} else {
@@ -203,7 +206,7 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	}
 
 	var limit int
-	if limitValue, exists := req.Parameters["limit"]; exists {
+	if limitValue, exists := parameters["limit"]; exists {
 		if limitInt, ok := limitValue.(float64); ok { // JSON numbers come as float64
 			limit = int(limitInt)
 		} else {
@@ -220,59 +223,186 @@ func validateSearchCodeParams(req DaemonRequest) (manager.SearchCodeParams, erro
 	}, nil
 }
 
-func validateGitHubListParams(req DaemonRequest) (map[string]interface{}, error) {
-	repo, ok := req.Parameters["repo"].(string)
+func validateGitHubListParams(parameters map[string]interface{}) (manager.GitHubRepoIssuesParams, error) {
+	repo, ok := parameters["repo"].(string)
 	if !ok {
-		return nil, fmt.Errorf("repo missing or invalid type")
+		return manager.GitHubRepoIssuesParams{}, fmt.Errorf("repo missing or invalid type")
 	}
 
 	if err := validateRepoFormat(repo); err != nil {
-		return nil, err
+		return manager.GitHubRepoIssuesParams{}, err
 	}
 
 	var state string
-	if stateValue, exists := req.Parameters["state"]; exists {
+	if stateValue, exists := parameters["state"]; exists {
 		if stateStr, ok := stateValue.(string); ok {
 			state = stateStr
 		} else {
-			return nil, fmt.Errorf("state parameter invalid type")
+			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("state parameter invalid type")
 		}
 	}
 
 	var sort string
-	if sortValue, exists := req.Parameters["sort"]; exists {
+	if sortValue, exists := parameters["sort"]; exists {
 		if sortStr, ok := sortValue.(string); ok {
 			sort = sortStr
 		} else {
-			return nil, fmt.Errorf("sort parameter invalid type")
+			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("sort parameter invalid type")
 		}
 	}
 
 	var direction string
-	if directionValue, exists := req.Parameters["direction"]; exists {
+	if directionValue, exists := parameters["direction"]; exists {
 		if directionStr, ok := directionValue.(string); ok {
 			direction = directionStr
 		} else {
-			return nil, fmt.Errorf("direction parameter invalid type")
+			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("direction parameter invalid type")
 		}
 	}
 
 	var limit int
-	if limitValue, exists := req.Parameters["limit"]; exists {
+	if limitValue, exists := parameters["limit"]; exists {
 		if limitInt, ok := limitValue.(float64); ok { // JSON numbers come as float64
 			limit = int(limitInt)
 		} else {
-			return nil, fmt.Errorf("limit parameter invalid type")
+			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("limit parameter invalid type")
 		}
 	}
 
-	return map[string]interface{}{
-		"repo":      repo,
-		"state":     state,
-		"sort":      sort,
-		"direction": direction,
-		"limit":     limit,
+	return manager.GitHubRepoIssuesParams{
+		Repo:      repo,
+		State:     state,
+		Sort:      sort,
+		Direction: direction,
+		Limit:     limit,
 	}, nil
+}
+
+func validateWeatherParams(toolName string, p orchestrator.ConvertedParams) (manager.ToolParameter, error) {
+	switch toolName {
+	case "get-alerts":
+		weatherAlertParams, validateWeatherAlertError := validateWeatherAlertParams(p.Parameters)
+		if validateWeatherAlertError != nil {
+			return manager.WeatherAlertParams{}, validateWeatherAlertError
+		}
+		return weatherAlertParams, nil
+	case "get-forecast":
+		weatherForecastParams, validateForecastParamsError := validateForecastParams(p.Parameters)
+		if validateForecastParamsError != nil {
+			return manager.WeatherForecastParams{}, validateForecastParamsError
+		}
+
+		return weatherForecastParams, nil
+	default:
+		return nil, fmt.Errorf("could not validate weather params, tool %s does not exist", toolName)
+	}
+}
+
+func validateGitHubParams(toolName string, p orchestrator.ConvertedParams) (manager.ToolParameter, error) {
+	switch toolName {
+	case "get-pull-requests":
+		prParams, validateError := validateGitHubListParams(p.Parameters)
+		if validateError != nil {
+			return manager.GitHubPullRequestParams{}, validateError
+		}
+
+		return prParams, nil
+	case "get-repo-info":
+		repoParams, validateError := validateRepoParams(p.Parameters)
+		if validateError != nil {
+			return manager.GitHubRepoParams{}, validateError
+		}
+
+		return repoParams, nil
+	case "get-recent-commits":
+		repoParams, validateError := validateRepoParams(p.Parameters)
+		if validateError != nil {
+			return manager.GitHubRepoParams{}, validateError
+		}
+
+		return repoParams, nil
+	case "list-issues":
+		repoIssuesParams, validateError := validateGitHubListParams(p.Parameters)
+		if validateError != nil {
+			return manager.GitHubRepoIssuesParams{}, validateError
+		}
+
+		return repoIssuesParams, nil
+	case "search-code":
+		searchCodeParams, validateError := validateSearchCodeParams(p.Parameters)
+		if validateError != nil {
+			return manager.SearchCodeParams{}, validateError
+		}
+
+		return searchCodeParams, nil
+	default:
+		return nil, fmt.Errorf("could not validate github params, tool %s does not exist", toolName)
+	}
+}
+
+type ValidatedOrchestrationSpec struct {
+	ServerName string
+	ToolName   string
+	Parameters manager.ToolParameter
+}
+
+func (d *Daemon) validateOrchestrationSpec(parsedToolsSpec orchestrator.ParsedToolSpec) (ValidatedOrchestrationSpec, error) {
+	tool, findToolError := d.manager.FindTool(parsedToolsSpec.ServerName, parsedToolsSpec.ToolName)
+	if findToolError != nil {
+		return ValidatedOrchestrationSpec{}, findToolError
+	}
+
+	parsedParameters, parseParametersError := orchestrator.ParseParameters(parsedToolsSpec.RawParameters)
+	if parseParametersError != nil {
+		return ValidatedOrchestrationSpec{}, parseParametersError
+	}
+
+	var paramNames []string
+	for _, pp := range parsedParameters {
+		paramNames = append(paramNames, pp.ParamName)
+	}
+
+	requiredParameters := tool.InputSchema.Required
+	for _, requiredParameter := range requiredParameters {
+		if !slices.Contains(paramNames, requiredParameter) {
+			return ValidatedOrchestrationSpec{}, fmt.Errorf("missing required parameter for server: %s tool %s", parsedToolsSpec.ServerName, parsedToolsSpec.ToolName)
+		}
+	}
+
+	convertedParams, convertParamsError := orchestrator.ConvertParameterValues(d.manager, parsedToolsSpec.ServerName, parsedToolsSpec.ToolName, parsedParameters)
+	if convertParamsError != nil {
+		return ValidatedOrchestrationSpec{}, convertParamsError
+	}
+
+	toolParameters, validateParametersError := validateParameters(parsedToolsSpec.ServerName, parsedToolsSpec.ToolName, convertedParams)
+
+	if validateParametersError != nil {
+		return ValidatedOrchestrationSpec{}, validateParametersError
+	}
+
+	return ValidatedOrchestrationSpec{
+		ServerName: parsedToolsSpec.ServerName,
+		ToolName:   parsedToolsSpec.ToolName,
+		Parameters: toolParameters,
+	}, nil
+}
+func validateParameters(serverName, toolName string, parameters orchestrator.ConvertedParams) (manager.ToolParameter, error) {
+	switch serverName {
+	case "github":
+		githubParams, validateGitHubParamsError := validateGitHubParams(toolName, parameters)
+		if validateGitHubParamsError != nil {
+			return manager.WeatherAlertParams{}, validateGitHubParamsError
+		}
+		return githubParams, nil
+	case "weather":
+		weatherParams, validateWeatherParamsError := validateWeatherParams(toolName, parameters)
+		if validateWeatherParamsError != nil {
+			return manager.WeatherAlertParams{}, validateWeatherParamsError
+		}
+		return weatherParams, nil
+	default:
+		return nil, fmt.Errorf("could not validate tool parameters server %s not found", serverName)
+	}
 }
 
 func (d *Daemon) sendToolError(w http.ResponseWriter, err error, statusCode int) {
@@ -372,7 +502,7 @@ func (d *Daemon) handleWeatherToolCall(w http.ResponseWriter, req DaemonRequest)
 
 	switch req.Tool {
 	case "get-forecast":
-		params, forecastRequestError := validateForecastParams(req)
+		params, forecastRequestError := validateForecastParams(req.Parameters)
 		if forecastRequestError != nil {
 			d.sendToolError(w, forecastRequestError, http.StatusBadRequest)
 			return
@@ -387,7 +517,7 @@ func (d *Daemon) handleWeatherToolCall(w http.ResponseWriter, req DaemonRequest)
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "get-alerts":
-		params, validateError := validateWeatherAlertParams(req)
+		params, validateError := validateWeatherAlertParams(req.Parameters)
 		if validateError != nil {
 			d.sendToolError(w, validateError, http.StatusBadRequest)
 			return
@@ -411,19 +541,12 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 
 	switch req.Tool {
 	case "get-pull-requests":
-		params, pullRequestError := validateGitHubListParams(req)
+		prParams, pullRequestError := validateGitHubListParams(req.Parameters)
 		if pullRequestError != nil {
 			d.sendToolError(w, pullRequestError, http.StatusBadRequest)
 			return
 		}
 
-		prParams := manager.GitHubPullRequestParams{
-			Repo:      params["repo"].(string),
-			State:     params["state"].(string),
-			Sort:      params["sort"].(string),
-			Direction: params["direction"].(string),
-			Limit:     params["limit"].(int),
-		}
 		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, prParams)
 		if toolCallError != nil {
 			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
@@ -433,7 +556,7 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "get-repo-info":
-		params, repoRequestError := validateRepoParams(req)
+		params, repoRequestError := validateRepoParams(req.Parameters)
 		if repoRequestError != nil {
 			d.sendToolError(w, repoRequestError, http.StatusBadRequest)
 			return
@@ -448,7 +571,7 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "get-recent-commits":
-		params, repoRequestError := validateRepoParams(req)
+		params, repoRequestError := validateRepoParams(req.Parameters)
 		if repoRequestError != nil {
 			d.sendToolError(w, repoRequestError, http.StatusBadRequest)
 			return
@@ -463,18 +586,10 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "list-issues":
-		params, pullRequestError := validateGitHubListParams(req)
+		repoIssuesParams, pullRequestError := validateGitHubListParams(req.Parameters)
 		if pullRequestError != nil {
 			d.sendToolError(w, pullRequestError, http.StatusBadRequest)
 			return
-		}
-
-		repoIssuesParams := manager.GitHubRepoIssuesParams{
-			Repo:      params["repo"].(string),
-			State:     params["state"].(string),
-			Sort:      params["sort"].(string),
-			Direction: params["direction"].(string),
-			Limit:     params["limit"].(int),
 		}
 
 		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, repoIssuesParams)
@@ -486,7 +601,7 @@ func (d *Daemon) handleGitHubToolCall(w http.ResponseWriter, req DaemonRequest) 
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "search-code":
-		params, searchCodeRequestError := validateSearchCodeParams(req)
+		params, searchCodeRequestError := validateSearchCodeParams(req.Parameters)
 		if searchCodeRequestError != nil {
 			d.sendToolError(w, searchCodeRequestError, http.StatusBadRequest)
 			return
@@ -531,7 +646,7 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 }
 
 func requiresName(command string) bool {
-	return command != "status" && command != "health" && command != "daemon-stop"
+	return command != "status" && command != "health" && command != "daemon-stop" && command != "orchestrate"
 }
 
 func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
@@ -596,6 +711,57 @@ func (d *Daemon) handleRequest(w http.ResponseWriter, r *http.Request) {
 		res := response.ListToolsResponse{
 			BaseResponse: response.BaseResponse{Success: true},
 			Result:       listToolResult,
+		}
+		response.SendJSONResponse(w, res, http.StatusOK)
+		return
+	case "orchestrate":
+		if req.ToolSpec == "" {
+			res := response.OrchestrateResponse{
+				BaseResponse: response.BaseResponse{
+					Success: false,
+					Error:   "empty tool spec passed to orchestrate command",
+				},
+				Results: []manager.ToolResult{},
+			}
+			response.SendJSONResponse(w, res, http.StatusBadRequest)
+			return
+		}
+		var orchestratorResults orchestrator.OrchestratorResults
+		parsedToolSpecs, parseToolSpecsError := orchestrator.ParseToolSpecs(req.ToolSpec)
+		if parseToolSpecsError != nil {
+			res := response.OrchestrateResponse{
+				BaseResponse: response.BaseResponse{Success: false, Error: parseToolSpecsError.Error()},
+				Results:      []manager.ToolResult{},
+			}
+			response.SendJSONResponse(w, res, http.StatusInternalServerError)
+			return
+		}
+		for _, spec := range parsedToolSpecs {
+			validatedSpec, validateSpecError := d.validateOrchestrationSpec(spec)
+			if validateSpecError != nil {
+				res := response.OrchestrateResponse{
+					BaseResponse: response.BaseResponse{Success: false, Error: validateSpecError.Error()},
+					Results:      []manager.ToolResult{},
+				}
+				response.SendJSONResponse(w, res, http.StatusInternalServerError)
+				return
+			}
+
+			toolResult, callToolError := d.manager.CallTool(validatedSpec.ServerName, validatedSpec.ToolName, validatedSpec.Parameters)
+			if callToolError != nil {
+				res := response.OrchestrateResponse{
+					BaseResponse: response.BaseResponse{Success: false, Error: callToolError.Error()},
+					Results:      []manager.ToolResult{},
+				}
+				response.SendJSONResponse(w, res, http.StatusInternalServerError)
+				return
+			}
+
+			orchestratorResults.ToolsResults = append(orchestratorResults.ToolsResults, toolResult)
+		}
+		res := response.OrchestrateResponse{
+			BaseResponse: response.BaseResponse{Success: true},
+			Results:      orchestratorResults.ToolsResults,
 		}
 		response.SendJSONResponse(w, res, http.StatusOK)
 		return

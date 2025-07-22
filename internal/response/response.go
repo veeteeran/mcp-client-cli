@@ -46,6 +46,11 @@ type ListToolsResponse struct {
 	Result manager.ListToolsResult
 }
 
+type OrchestrateResponse struct {
+	BaseResponse
+	Results []manager.ToolResult
+}
+
 // Interface for common behavior
 type ResponseInterface interface {
 	GetSuccess() bool
@@ -55,7 +60,7 @@ type ResponseInterface interface {
 // Union constraint with common interface
 type DaemonResponse interface {
 	ResponseInterface
-	BaseResponse | StartResponse | StopResponse | StatusResponse | HealthResponse | ToolResponse | ListToolsResponse
+	BaseResponse | StartResponse | StopResponse | StatusResponse | HealthResponse | ToolResponse | ListToolsResponse | OrchestrateResponse
 }
 
 func SendJSONResponse[T DaemonResponse](w http.ResponseWriter, response T, statusCode int) {

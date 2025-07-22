@@ -446,6 +446,71 @@ func HandleClient() {
 		default:
 			fmt.Printf("server %s not configured\n", serverName)
 		}
+	case "orchestrate":
+		if len(os.Args) < 3 {
+			fmt.Println("No tools call given to orchestrate")
+			fmt.Println("Usage: dev-assistant orchestrate [tools]")
+			return
+		}
+		orchestrateFlag := flag.NewFlagSet("orchestrate", flag.ContinueOnError)
+		toolFlag := orchestrateFlag.String("tools", "", "tool command")
+
+		parseFlagError := orchestrateFlag.Parse(os.Args[2:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.DaemonRequest{
+			Command:  "orchestrate",
+			ToolSpec: *toolFlag,
+		}
+
+		var orchestrateResponse response.OrchestrateResponse
+		postRequestError := sendPostRequest(request, &orchestrateResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if orchestrateResponse.Success {
+			for _, t := range orchestrateResponse.Results {
+				fmt.Printf("✅ %s\n", t.Content[0].Text)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", orchestrateResponse.Error)
+		}
+
+	case "list-tools":
+		listToolsFlag := flag.NewFlagSet("list-tools", flag.ContinueOnError)
+
+		serverName := listToolsFlag.String("name", "", "name of server to list tools")
+
+		parseFlagError := listToolsFlag.Parse(os.Args[2:])
+		if parseFlagError != nil {
+			fmt.Println(parseFlagError.Error())
+			return
+		}
+
+		request := daemon.DaemonRequest{
+			Command: "list-tools",
+			Name:    *serverName,
+		}
+
+		var listToolsResponse response.ListToolsResponse
+		postRequestError := sendPostRequest(request, &listToolsResponse)
+		if postRequestError != nil {
+			fmt.Println("post request failed:", postRequestError.Error())
+			return
+		}
+
+		if listToolsResponse.Success {
+			for _, t := range listToolsResponse.Result.Tools {
+				fmt.Printf("✅ %s\n", t.Name)
+			}
+		} else {
+			fmt.Printf("❌ Error: %s\n", listToolsResponse.Error)
+		}
 	default:
 		fmt.Printf("command %s not configured\n", command)
 	}
