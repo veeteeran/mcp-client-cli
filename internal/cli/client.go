@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -52,8 +53,8 @@ func handleWeatherTools() {
 	case "get-forecast":
 		forecastFlag := flag.NewFlagSet("get-forecast", flag.ContinueOnError)
 
-		latitude := forecastFlag.Float64("latitude", 0, "location in latitude for weather forecast")
-		longitude := forecastFlag.Float64("longitude", 0, "location in longitude for weather forecast")
+		latitude := forecastFlag.Float64("latitude", math.NaN(), "location in latitude for weather forecast")
+		longitude := forecastFlag.Float64("longitude", math.NaN(), "location in longitude for weather forecast")
 
 		parseFlagError := forecastFlag.Parse(os.Args[4:])
 		if parseFlagError != nil {
@@ -61,12 +62,12 @@ func handleWeatherTools() {
 			return
 		}
 
-		forecastParamsError := weather.ValidateGetForecastParams(*latitude, *longitude)
+		_, forecastParamsError := weather.ValidateWeatherParams("get-forecast", map[string]interface{}{"latitude": *latitude, "longitude": *longitude})
+
 		if forecastParamsError != nil {
 			fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
 			return
 		}
-
 		request := weather.NewForecastRequest(*latitude, *longitude)
 
 		var toolResponse response.ToolResponse

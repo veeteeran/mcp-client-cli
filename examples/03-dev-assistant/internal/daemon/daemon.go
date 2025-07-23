@@ -11,7 +11,6 @@ import (
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/config"
 	"github.com/viet/mcp-client-cli/internal/manager"
-	"github.com/viet/mcp-client-cli/internal/tools/weather"
 )
 
 type Daemon struct {
@@ -50,9 +49,12 @@ func validateForecastParams(req DaemonRequest) (manager.WeatherForecastParams, e
 		return manager.WeatherForecastParams{}, fmt.Errorf("longitude missing or invalid type")
 	}
 
-	forecastParamsError := weather.ValidateGetForecastParams(latitude, longitude)
-	if forecastParamsError != nil {
-		return manager.WeatherForecastParams{}, forecastParamsError
+	if latitude > 90 || latitude < -90 {
+		return manager.WeatherForecastParams{}, fmt.Errorf("latitude %f is not valid", latitude)
+	}
+
+	if longitude > 180 || longitude < -180 {
+		return manager.WeatherForecastParams{}, fmt.Errorf("longitude %f is not valid", longitude)
 	}
 
 	return manager.WeatherForecastParams{
