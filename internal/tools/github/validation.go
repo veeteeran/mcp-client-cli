@@ -16,7 +16,7 @@ func validateRepoFormat(repo string) error {
 	// Check both parts are non-empty
 	parts := strings.Split(repo, "/")
 	if parts[0] == "" || parts[1] == "" {
-		return fmt.Errorf("repo must be in format 'owner/repo'")
+		return fmt.Errorf("owner or repo is empty, must be in format 'owner/repo'")
 	}
 
 	// Check for whitespace (spaces/tabs)

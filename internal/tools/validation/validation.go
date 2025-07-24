@@ -23,6 +23,6 @@ func ValidateParameters(serverName, toolName string, parameters map[string]inter
 		}
 		return weatherParams, nil
 	default:
-		return nil, fmt.Errorf("could not validate tool parameters server %s not found", serverName)
+		return nil, fmt.Errorf("could not validate tool parameters server %q not found", serverName)
 	}
 }
