@@ -16,5 +16,5 @@ type OrchestratorResults struct {
 type ValidatedOrchestratorSpec struct {
 	ServerName string
 	ToolName   string
-	Parameters manager.ToolParameter
+	Parameters map[string]interface{}
 }

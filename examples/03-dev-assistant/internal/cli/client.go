@@ -60,7 +60,7 @@ func handleWeatherTools() {
 			return
 		}
 
-		_, forecastParamsError := weather.ValidateWeatherParams("get-forecast", map[string]interface{}{"latitude": *latitude, "longitude": *longitude})
+		_, forecastParamsError := weather.ValidateWeatherDomain("get-forecast", map[string]interface{}{"latitude": *latitude, "longitude": *longitude})
 		if forecastParamsError != nil {
 			fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
 			return

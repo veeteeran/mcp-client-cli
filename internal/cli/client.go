@@ -62,12 +62,6 @@ func handleWeatherTools() {
 			return
 		}
 
-		_, forecastParamsError := weather.ValidateWeatherParams("get-forecast", map[string]interface{}{"latitude": *latitude, "longitude": *longitude})
-
-		if forecastParamsError != nil {
-			fmt.Printf("❌ Parameter Error: %s\n", forecastParamsError.Error())
-			return
-		}
 		request := weather.NewForecastRequest(*latitude, *longitude)
 
 		var toolResponse response.ToolResponse

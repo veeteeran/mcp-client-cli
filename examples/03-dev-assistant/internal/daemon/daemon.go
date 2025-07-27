@@ -11,6 +11,7 @@ import (
 	"github.com/viet/mcp-client-cli/examples/03-dev-assistant/internal/response"
 	"github.com/viet/mcp-client-cli/internal/config"
 	"github.com/viet/mcp-client-cli/internal/manager"
+	"github.com/viet/mcp-client-cli/internal/tools/validation"
 )
 
 type Daemon struct {
@@ -183,17 +184,21 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 		response.SendJSONResponse(w, res, http.StatusBadRequest)
 		return
 	}
-	serverName := req.Name
 
 	switch req.Tool {
 	case "get-forecast":
-		params, forecastRequestError := validateForecastParams(req)
-		if forecastRequestError != nil {
-			d.sendToolError(w, forecastRequestError, http.StatusBadRequest)
+		tool, findToolError := d.manager.FindTool(req.Name, req.Tool)
+		if findToolError != nil {
+			d.sendToolError(w, findToolError, http.StatusInternalServerError)
+		}
+
+		validatedParams, validateError := validation.ValidateWithSchema(req.Parameters, tool.InputSchema, req.Name, req.Tool)
+		if validateError != nil {
+			d.sendToolError(w, validateError, http.StatusBadRequest)
 			return
 		}
 
-		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		toolResult, toolCallError := d.manager.CallTool(req.Name, req.Tool, validatedParams)
 		if toolCallError != nil {
 			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
 			return
@@ -202,13 +207,18 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req DaemonRequest) {
 		d.sendToolSuccess(w, toolResult)
 		return
 	case "get-alerts":
-		params, validateError := validateWeatherAlertParams(req)
+		tool, findToolError := d.manager.FindTool(req.Name, req.Tool)
+		if findToolError != nil {
+			d.sendToolError(w, findToolError, http.StatusInternalServerError)
+		}
+
+		validatedParams, validateError := validation.ValidateWithSchema(req.Parameters, tool.InputSchema, req.Name, req.Tool)
 		if validateError != nil {
 			d.sendToolError(w, validateError, http.StatusBadRequest)
 			return
 		}
 
-		toolResult, toolCallError := d.manager.CallTool(serverName, req.Tool, params)
+		toolResult, toolCallError := d.manager.CallTool(req.Name, req.Tool, validatedParams)
 		if toolCallError != nil {
 			d.sendToolError(w, toolCallError, http.StatusInternalServerError)
 			return

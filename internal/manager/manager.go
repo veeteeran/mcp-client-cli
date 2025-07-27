@@ -96,3 +96,7 @@ func (m *Manager) StopRunningProjects() {
 
 	m.logger.Printf("All running projects stopped")
 }
+
+func (m *Manager) GetToolCache() map[string][]Tools {
+	return m.toolCache
+}

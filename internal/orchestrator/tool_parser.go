@@ -75,24 +75,19 @@ func ParseToolSpecs(specs string) ([]ParsedToolSpec, error) {
 	return parsedSpecs, nil
 }
 
-type ParsedParameter struct {
-	ParamName  string
-	ParamValue string
-}
-
-func ParseParameters(rawParameters string) ([]ParsedParameter, error) {
-	params := strings.Split(rawParameters, " ")
+func ParseParameters(rawParametersString string) (map[string]interface{}, error) {
+	params := strings.Split(rawParametersString, " ")
 	if len(params) < 1 {
-		return nil, fmt.Errorf("could not parse raw parameters, expected space separated string %s", rawParameters)
+		return nil, fmt.Errorf("could not parse raw parameters, expected space separated string %s", rawParametersString)
 	}
 
-	var parsedParameters []ParsedParameter
+	var parsedParameters = make(map[string]interface{})
 	for _, p := range params {
 		param := strings.Split(p, "=")
 		if len(param) < 2 {
 			return nil, fmt.Errorf("could not parse parameter, expected string containing [paramName]=[paramValue] %s", param)
 		}
-		parsedParameters = append(parsedParameters, ParsedParameter{ParamName: param[0], ParamValue: param[1]})
+		parsedParameters[param[0]] = param[1]
 	}
 
 	return parsedParameters, nil

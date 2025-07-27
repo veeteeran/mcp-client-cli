@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/viet/mcp-client-cli/internal/manager"
 	"github.com/viet/mcp-client-cli/internal/request"
 )
 
@@ -121,39 +120,39 @@ func TestNewRepoIssuesRequest(t *testing.T) {
 func TestValidateRepoFormat_Error(t *testing.T) {
 	tests := []struct {
 		name          string
-		repo          string
+		params        map[string]interface{}
 		expectedError string
 	}{
 		{
 			name:          "forward slash does not exist",
-			repo:          "repoNameownerName",
+			params:        map[string]interface{}{"repo": "repoNameownerName"},
 			expectedError: "repo must be in format 'owner/repo'",
 		},
 		{
 			name:          "repo empty",
-			repo:          "/ownerName",
+			params:        map[string]interface{}{"repo": "/ownerName"},
 			expectedError: "owner or repo is empty, must be in format 'owner/repo'",
 		},
 		{
 			name:          "owner empty",
-			repo:          "repoName/",
+			params:        map[string]interface{}{"repo": "repoName/"},
 			expectedError: "owner or repo is empty, must be in format 'owner/repo'",
 		},
 		{
 			name:          "contains whitespace",
-			repo:          "repoName/owner Name",
+			params:        map[string]interface{}{"repo": "repoName/owner Name"},
 			expectedError: "repo cannot contain spaces",
 		},
 		{
 			name:          "contains tab",
-			repo:          "repoName/owner\tName",
+			params:        map[string]interface{}{"repo": "repoName/owner\tName"},
 			expectedError: "repo cannot contain spaces",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateRepoFormat(tt.repo)
+			err := validateRepoParams(tt.params)
 			if err == nil {
 				t.Errorf("expected error but got none")
 			}
@@ -169,16 +168,9 @@ func TestValidateRepoParams_Success(t *testing.T) {
 	params := map[string]interface{}{
 		"repo": repo,
 	}
-	expected := manager.GitHubRepoParams{
-		Repo: repo,
-	}
 
-	result, err := validateRepoParams(params)
+	err := validateRepoParams(params)
 	if err != nil {
 		t.Errorf("expected no error but got: %v", err)
-	}
-
-	if result != expected {
-		t.Errorf("got %+v, wanted %+v", result, expected)
 	}
 }

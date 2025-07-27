@@ -122,7 +122,12 @@ func (d *Daemon) handleToolCall(w http.ResponseWriter, req request.DaemonRequest
 		return
 	}
 
-	validatedParams, validateError := validation.ValidateParameters(req.Name, req.Tool, req.Parameters)
+	tool, findToolError := d.manager.FindTool(req.Name, req.Tool)
+	if findToolError != nil {
+		d.sendToolError(w, findToolError, http.StatusInternalServerError)
+	}
+
+	validatedParams, validateError := validation.ValidateWithSchema(req.Parameters, tool.InputSchema, req.Name, req.Tool)
 	if validateError != nil {
 		d.sendToolError(w, validateError, http.StatusBadRequest)
 		return

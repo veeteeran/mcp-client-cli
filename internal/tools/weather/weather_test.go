@@ -2,11 +2,9 @@ package weather
 
 import (
 	"fmt"
-	"math"
 	"reflect"
 	"testing"
 
-	"github.com/viet/mcp-client-cli/internal/manager"
 	"github.com/viet/mcp-client-cli/internal/request"
 )
 
@@ -42,19 +40,19 @@ func TestNewWeatherAlertRequest(t *testing.T) {
 	}
 }
 
-func TestValidateWeatherAlertParams_Success(t *testing.T) {
+func TestValidateWeatherAlertDomain_Success(t *testing.T) {
 	tests := []struct {
 		name     string
 		params   map[string]interface{}
-		expected manager.WeatherAlertParams
+		expected map[string]interface{}
 	}{
 		{
 			name: "one letter lowercased",
 			params: map[string]interface{}{
 				"state": "tX",
 			},
-			expected: manager.WeatherAlertParams{
-				State: "TX",
+			expected: map[string]interface{}{
+				"state": "TX",
 			},
 		},
 		{
@@ -62,8 +60,8 @@ func TestValidateWeatherAlertParams_Success(t *testing.T) {
 			params: map[string]interface{}{
 				"state": "tx",
 			},
-			expected: manager.WeatherAlertParams{
-				State: "TX",
+			expected: map[string]interface{}{
+				"state": "TX",
 			},
 		},
 		{
@@ -71,42 +69,35 @@ func TestValidateWeatherAlertParams_Success(t *testing.T) {
 			params: map[string]interface{}{
 				"state": "TX",
 			},
-			expected: manager.WeatherAlertParams{
-				State: "TX",
+			expected: map[string]interface{}{
+				"state": "TX",
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := validateWeatherAlertParams(tt.params)
+			result, err := validateWeatherAlertDomain(tt.params)
 			if err != nil {
 				t.Errorf("expected no error but got: %v", err)
 			}
-			if result != tt.expected {
+			if !reflect.DeepEqual(result, tt.expected) {
 				t.Errorf("expected %+v, got %+v", tt.expected, result)
 			}
 		})
 	}
 }
 
-func TestValidateWeatherAlertParams_Error(t *testing.T) {
+func TestValidateWeatherAlertDomain_Error(t *testing.T) {
 	tests := []struct {
 		name          string
 		params        map[string]interface{}
 		expectedError string
 	}{
 		{
-			name:          "missing state parameter",
-			params:        map[string]interface{}{},
-			expectedError: "state missing or invalid type",
-		},
-		{
-			name: "empty state parameter",
-			params: map[string]interface{}{
-				"state": "",
-			},
-			expectedError: "state is an empty string but must be two letter abbreviation",
+			name:          "state parameter not string",
+			params:        map[string]interface{}{"state": 1},
+			expectedError: fmt.Sprintf("expected state parameter to be a string but received %T", 1),
 		},
 		{
 			name: "state parameter is less than two letters",
@@ -126,7 +117,7 @@ func TestValidateWeatherAlertParams_Error(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := validateWeatherAlertParams(tt.params)
+			_, err := validateWeatherAlertDomain(tt.params)
 			if err == nil {
 				t.Errorf("expected error but got none")
 			}
@@ -137,61 +128,40 @@ func TestValidateWeatherAlertParams_Error(t *testing.T) {
 	}
 }
 
-func TestValidateForecastParams_Success(t *testing.T) {
+func TestValidateWeatherForecastDomain_Success(t *testing.T) {
 	params := map[string]interface{}{
 		"latitude":  1.23,
 		"longitude": 4.56,
 	}
-	expected := manager.WeatherForecastParams{
-		Latitude:  1.23,
-		Longitude: 4.56,
-	}
 
-	result, err := validateForecastParams(params)
+	err := validateWeatherForecastDomain(params)
 	if err != nil {
 		t.Errorf("expected no error but got: %v", err)
 	}
-
-	if result != expected {
-		t.Errorf("got %+v, wanted %+v", result, expected)
-	}
 }
 
-func TestValidateForecastParams_Error(t *testing.T) {
+func TestValidateWeatherForecastDomain_Error(t *testing.T) {
+	str := "string not float"
 	tests := []struct {
 		name          string
 		params        map[string]interface{}
 		expectedError string
 	}{
 		{
-			name: "missing latitude",
+			name: "latitude parameter not float64",
 			params: map[string]interface{}{
+				"latitude":  str,
 				"longitude": 4.56,
 			},
-			expectedError: "latitude missing or invalid type",
+			expectedError: fmt.Sprintf("expected latitude to be a float64 but received %T", str),
 		},
 		{
-			name: "missing longitude",
-			params: map[string]interface{}{
-				"latitude": 1.23,
-			},
-			expectedError: "longitude missing or invalid type",
-		},
-		{
-			name: "latitude contains NaN value",
-			params: map[string]interface{}{
-				"latitude":  math.NaN(),
-				"longitude": 4.56,
-			},
-			expectedError: "latitude is required",
-		},
-		{
-			name: "longitude contains NaN value",
+			name: "longitude parameter not float64",
 			params: map[string]interface{}{
 				"latitude":  1.23,
-				"longitude": math.NaN(),
+				"longitude": str,
 			},
-			expectedError: "longitude is required",
+			expectedError: fmt.Sprintf("expected longitude to be a float64 but received %T", str),
 		},
 		{
 			name: "latitude is greater than 90",
@@ -229,7 +199,7 @@ func TestValidateForecastParams_Error(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := validateForecastParams(tt.params)
+			err := validateWeatherForecastDomain(tt.params)
 			if err == nil {
 				t.Errorf("expected error but got none")
 			}
@@ -240,21 +210,21 @@ func TestValidateForecastParams_Error(t *testing.T) {
 	}
 }
 
-func TestValidateWeatherParams_Success(t *testing.T) {
+func TestValidateWeatherDomain_Success(t *testing.T) {
 	tests := []struct {
 		name     string
 		toolName string
 		params   map[string]interface{}
-		expected manager.ToolParameter
+		expected map[string]interface{}
 	}{
 		{
 			name:     "valid weather alert params",
 			toolName: "get-alerts",
 			params: map[string]interface{}{
-				"state": "TX",
+				"state": "tX",
 			},
-			expected: manager.WeatherAlertParams{
-				State: "TX",
+			expected: map[string]interface{}{
+				"state": "TX",
 			},
 		},
 		{
@@ -264,31 +234,31 @@ func TestValidateWeatherParams_Success(t *testing.T) {
 				"latitude":  1.23,
 				"longitude": 4.56,
 			},
-			expected: manager.WeatherForecastParams{
-				Latitude:  1.23,
-				Longitude: 4.56,
+			expected: map[string]interface{}{
+				"latitude":  1.23,
+				"longitude": 4.56,
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := ValidateWeatherParams(tt.toolName, tt.params)
+			result, err := ValidateWeatherDomain(tt.toolName, tt.params)
 			if err != nil {
 				t.Errorf("expected no error but got: %v", err)
 			}
 
-			if result != tt.expected {
+			if !reflect.DeepEqual(result, tt.expected) {
 				t.Errorf("got %+v, wanted %+v", result, tt.expected)
 			}
 		})
 	}
 }
 
-func TestValidateWeatherParams_Error(t *testing.T) {
+func TestValidateWeatherDomain_Error(t *testing.T) {
 	params := map[string]interface{}{}
 	expectedError := "could not validate weather params, tool \"invalid-tool\" does not exist"
-	_, err := ValidateWeatherParams("invalid-tool", params)
+	_, err := ValidateWeatherDomain("invalid-tool", params)
 
 	if err == nil {
 		t.Errorf("expected error but got none")

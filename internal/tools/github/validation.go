@@ -2,12 +2,16 @@ package github
 
 import (
 	"fmt"
+	"slices"
 	"strings"
-
-	"github.com/viet/mcp-client-cli/internal/manager"
 )
 
-func validateRepoFormat(repo string) error {
+func validateRepoParams(parameters map[string]interface{}) error {
+	repo, ok := parameters["repo"].(string)
+	if !ok {
+		return fmt.Errorf("expected repo parameter to be type string but received %T", parameters["repo"])
+	}
+
 	// Check for exactly one forward slash
 	if strings.Count(repo, "/") != 1 {
 		return fmt.Errorf("repo must be in format 'owner/repo'")
@@ -27,169 +31,157 @@ func validateRepoFormat(repo string) error {
 	return nil
 }
 
-func validateRepoParams(parameters map[string]interface{}) (manager.GitHubRepoParams, error) {
-	repo, ok := parameters["repo"].(string)
-	if !ok {
-		return manager.GitHubRepoParams{}, fmt.Errorf("repo missing or invalid type")
-	}
-
-	if err := validateRepoFormat(repo); err != nil {
-		return manager.GitHubRepoParams{}, err
-	}
-
-	return manager.GitHubRepoParams{
-		Repo: repo,
-	}, nil
-}
-
-func validateSearchCodeParams(parameters map[string]interface{}) (manager.SearchCodeParams, error) {
-	query, ok := parameters["query"].(string)
-	if !ok {
-		return manager.SearchCodeParams{}, fmt.Errorf("query string missing or invalid type")
-	}
-
-	// Optional parameters - check if they exist, then validate type
-	var repo string
-	if repoValue, exists := parameters["repo"]; exists {
-		if repoStr, ok := repoValue.(string); ok {
-			repo = repoStr
-			if err := validateRepoFormat(repo); err != nil {
-				return manager.SearchCodeParams{}, err
-			}
-		} else {
-			return manager.SearchCodeParams{}, fmt.Errorf("repo parameter invalid type")
-		}
-	}
-
-	var language string
-	if langValue, exists := parameters["language"]; exists {
-		if langStr, ok := langValue.(string); ok {
-			language = langStr
-		} else {
-			return manager.SearchCodeParams{}, fmt.Errorf("language parameter invalid type")
-		}
-	}
-
-	var path string
-	if pathValue, exists := parameters["path"]; exists {
-		if pathStr, ok := pathValue.(string); ok {
-			path = pathStr
-		} else {
-			return manager.SearchCodeParams{}, fmt.Errorf("path parameter invalid type")
-		}
-	}
-
-	var limit int
+func validateLimitParam(parameters map[string]interface{}) error {
 	if limitValue, exists := parameters["limit"]; exists {
-		if limitInt, ok := limitValue.(float64); ok { // JSON numbers come as float64
-			limit = int(limitInt)
-		} else {
-			return manager.SearchCodeParams{}, fmt.Errorf("limit parameter invalid type")
+		limitFloat, ok := limitValue.(float64)
+		if !ok {
+			return fmt.Errorf("expected limit parameter to be type int but received %T", limitValue)
+		}
+
+		limitInt := int(limitFloat)
+		if limitInt < 1 || limitInt > 100 {
+			return fmt.Errorf("limit parameter minimum is 1 and maximum is 100 but received %d", limitInt)
 		}
 	}
 
-	return manager.SearchCodeParams{
-		Query:    query,
-		Repo:     repo,
-		Language: language,
-		Path:     path,
-		Limit:    limit,
-	}, nil
+	return nil
 }
 
-func validateGitHubListParams(parameters map[string]interface{}) (manager.GitHubRepoIssuesParams, error) {
-	repo, ok := parameters["repo"].(string)
-	if !ok {
-		return manager.GitHubRepoIssuesParams{}, fmt.Errorf("repo missing or invalid type")
-	}
-
-	if err := validateRepoFormat(repo); err != nil {
-		return manager.GitHubRepoIssuesParams{}, err
-	}
-
-	var state string
+func validateStateParam(parameters map[string]interface{}) error {
 	if stateValue, exists := parameters["state"]; exists {
-		if stateStr, ok := stateValue.(string); ok {
-			state = stateStr
-		} else {
-			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("state parameter invalid type")
+		stateStr, ok := stateValue.(string)
+		if !ok {
+			return fmt.Errorf("expected state parameter to be type string but received %T", stateValue)
+		}
+		validState := []string{"open", "closed", "all"}
+
+		if !slices.Contains(validState, stateStr) {
+			return fmt.Errorf("state parameter can be 'open', 'closed', or 'all' but received %s", stateStr)
 		}
 	}
 
-	var sort string
-	if sortValue, exists := parameters["sort"]; exists {
-		if sortStr, ok := sortValue.(string); ok {
-			sort = sortStr
-		} else {
-			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("sort parameter invalid type")
-		}
-	}
-
-	var direction string
-	if directionValue, exists := parameters["direction"]; exists {
-		if directionStr, ok := directionValue.(string); ok {
-			direction = directionStr
-		} else {
-			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("direction parameter invalid type")
-		}
-	}
-
-	var limit int
-	if limitValue, exists := parameters["limit"]; exists {
-		if limitInt, ok := limitValue.(float64); ok { // JSON numbers come as float64
-			limit = int(limitInt)
-		} else {
-			return manager.GitHubRepoIssuesParams{}, fmt.Errorf("limit parameter invalid type")
-		}
-	}
-
-	return manager.GitHubRepoIssuesParams{
-		Repo:      repo,
-		State:     state,
-		Sort:      sort,
-		Direction: direction,
-		Limit:     limit,
-	}, nil
+	return nil
 }
 
-func ValidateGitHubParams(toolName string, parameters map[string]interface{}) (manager.ToolParameter, error) {
+func validateSortParam(parameters map[string]interface{}) error {
+	if sortValue, exists := parameters["sort"]; exists {
+		sortStr, ok := sortValue.(string)
+		if !ok {
+			return fmt.Errorf("expected sort parameter to be type string but received %T", sortValue)
+		}
+		validSort := []string{"created", "updated", "comments"}
+
+		if !slices.Contains(validSort, sortStr) {
+			return fmt.Errorf("sort parameter can be 'created', 'updated', or 'comments' but received %s", sortStr)
+		}
+	}
+
+	return nil
+}
+
+func validateDirectionParam(parameters map[string]interface{}) error {
+	if directionValue, exists := parameters["direction"]; exists {
+		directionStr, ok := directionValue.(string)
+		if !ok {
+			return fmt.Errorf("expected direction parameter to be type string but received %T", directionValue)
+		}
+		validDirection := []string{"asc", "desc"}
+
+		if !slices.Contains(validDirection, directionStr) {
+			return fmt.Errorf("direction parameter can be 'asc' or 'desc' but received %s", directionStr)
+		}
+	}
+
+	return nil
+}
+
+func validateSearchCodeDomain(parameters map[string]interface{}) error {
+	if _, exists := parameters["repo"]; exists {
+		if err := validateRepoParams(parameters); err != nil {
+			return err
+		}
+	}
+
+	if limitParamErr := validateLimitParam(parameters); limitParamErr != nil {
+		return limitParamErr
+	}
+
+	return nil
+}
+
+func validateGitHubListDomain(parameters map[string]interface{}) error {
+	if repoParamErr := validateRepoParams(parameters); repoParamErr != nil {
+		return repoParamErr
+	}
+
+	if limitParamErr := validateLimitParam(parameters); limitParamErr != nil {
+		return limitParamErr
+	}
+
+	if stateParamErr := validateStateParam(parameters); stateParamErr != nil {
+		return stateParamErr
+	}
+
+	if sortParamErr := validateSortParam(parameters); sortParamErr != nil {
+		return sortParamErr
+	}
+
+	if directionParamErr := validateDirectionParam(parameters); directionParamErr != nil {
+		return directionParamErr
+	}
+
+	return nil
+}
+
+func validateRecentCommitsDomain(parameters map[string]interface{}) error {
+	if repoParamError := validateRepoParams(parameters); repoParamError != nil {
+		return repoParamError
+	}
+
+	if limitParamError := validateLimitParam(parameters); limitParamError != nil {
+		return limitParamError
+	}
+
+	return nil
+}
+
+func ValidateGitHubDomain(toolName string, parameters map[string]interface{}) error {
 	switch toolName {
 	case "get-pull-requests":
-		prParams, validateError := validateGitHubListParams(parameters)
+		validateError := validateGitHubListDomain(parameters)
 		if validateError != nil {
-			return manager.GitHubPullRequestParams{}, validateError
+			return validateError
 		}
 
-		return prParams, nil
+		return nil
 	case "get-repo-info":
-		repoParams, validateError := validateRepoParams(parameters)
+		validateError := validateRepoParams(parameters)
 		if validateError != nil {
-			return manager.GitHubRepoParams{}, validateError
+			return validateError
 		}
 
-		return repoParams, nil
+		return nil
 	case "get-recent-commits":
-		repoParams, validateError := validateRepoParams(parameters)
-		if validateError != nil {
-			return manager.GitHubRepoParams{}, validateError
+		if validateError := validateRecentCommitsDomain(parameters); validateError != nil {
+			return validateError
 		}
 
-		return repoParams, nil
+		return nil
 	case "list-issues":
-		repoIssuesParams, validateError := validateGitHubListParams(parameters)
+		validateError := validateGitHubListDomain(parameters)
 		if validateError != nil {
-			return manager.GitHubRepoIssuesParams{}, validateError
+			return validateError
 		}
 
-		return repoIssuesParams, nil
+		return nil
 	case "search-code":
-		searchCodeParams, validateError := validateSearchCodeParams(parameters)
+		validateError := validateSearchCodeDomain(parameters)
 		if validateError != nil {
-			return manager.SearchCodeParams{}, validateError
+			return validateError
 		}
 
-		return searchCodeParams, nil
+		return nil
 	default:
-		return nil, fmt.Errorf("could not validate github params, tool %s does not exist", toolName)
+		return fmt.Errorf("could not validate github params, tool %s does not exist", toolName)
 	}
 }

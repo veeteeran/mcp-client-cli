@@ -27,15 +27,15 @@ func ConvertParameterValue(mgr *manager.Manager, serverName, toolName, paramName
 	}
 }
 
-func ConvertParameterValues(mgr *manager.Manager, serverName, toolName string, parsedParameters []ParsedParameter) (map[string]interface{}, error) {
-	convertedParams := make(map[string]interface{})
-	for _, parsedParameter := range parsedParameters {
-		convertedParamValue, convertParamError := ConvertParameterValue(mgr, serverName, toolName, parsedParameter.ParamName, parsedParameter.ParamValue)
-		if convertParamError != nil {
-			return convertedParams, convertParamError
-		}
-		convertedParams[parsedParameter.ParamName] = convertedParamValue
-	}
+// func ConvertParameterValues(mgr *manager.Manager, serverName, toolName string, parsedParameters []ParsedParameter) (map[string]interface{}, error) {
+// 	convertedParams := make(map[string]interface{})
+// 	for _, parsedParameter := range parsedParameters {
+// 		convertedParamValue, convertParamError := ConvertParameterValue(mgr, serverName, toolName, parsedParameter.ParamName, parsedParameter.ParamValue)
+// 		if convertParamError != nil {
+// 			return convertedParams, convertParamError
+// 		}
+// 		convertedParams[parsedParameter.ParamName] = convertedParamValue
+// 	}
 
-	return convertedParams, nil
-}
+// 	return convertedParams, nil
+// }
