@@ -42,3 +42,10 @@ npm-debug.log*
 /tmp/
 *.tmp
 *.temp
+
+# Development files
+calculator/
+config/example-config.yaml
+dotfiles/
+examples/
+project-context/
