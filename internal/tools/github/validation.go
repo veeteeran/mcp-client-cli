@@ -51,7 +51,7 @@ func validateStateParam(parameters map[string]interface{}) error {
 	if stateValue, exists := parameters["state"]; exists {
 		stateStr, ok := stateValue.(string)
 		if !ok {
-			return fmt.Errorf("expected state parameter to be type string but received %T", stateValue)
+			return fmt.Errorf("expected state parameter to be type string but received type %T", stateValue)
 		}
 		validState := []string{"open", "closed", "all"}
 
@@ -67,7 +67,7 @@ func validateSortParam(parameters map[string]interface{}) error {
 	if sortValue, exists := parameters["sort"]; exists {
 		sortStr, ok := sortValue.(string)
 		if !ok {
-			return fmt.Errorf("expected sort parameter to be type string but received %T", sortValue)
+			return fmt.Errorf("expected sort parameter to be type string but received type %T", sortValue)
 		}
 		validSort := []string{"created", "updated", "comments"}
 
@@ -83,7 +83,7 @@ func validateDirectionParam(parameters map[string]interface{}) error {
 	if directionValue, exists := parameters["direction"]; exists {
 		directionStr, ok := directionValue.(string)
 		if !ok {
-			return fmt.Errorf("expected direction parameter to be type string but received %T", directionValue)
+			return fmt.Errorf("expected direction parameter to be type string but received type %T", directionValue)
 		}
 		validDirection := []string{"asc", "desc"}
 
