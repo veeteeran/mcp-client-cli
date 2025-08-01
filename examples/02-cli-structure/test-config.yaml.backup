@@ -1,0 +1,12 @@
+defaults:
+  timeout: "10s"
+  log_level: "info"
+  fail_fast: false
+
+projects:
+  - name: "weather-server"
+    path: "/users/viet/mcp-server-tutorial"
+    type: "mcp-server"
+    command: "npm start"
+    mode: "stdio"
+    description: "Weather MCP server with alerts and forecasts"
